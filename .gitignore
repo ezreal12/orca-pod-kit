@@ -1,4 +1,5 @@
 node_modules/
 conversation-backup-*.md
 .opencode/node_modules/
+.omo/
 .claude/settings.local.json
