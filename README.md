@@ -65,7 +65,7 @@ Orca의 설정은 스크립트로 바꿀 수 없어서 화면에서 한 번 해�
 | `docs/troubleshooting.md` | 겪었던 문제와 해결 방법 |
 | `docs/design-decisions.md` | 이렇게 만든 이유 |
 | `docs/verification-record.md` | 실제로 확인한 것과 확인하지 못한 것 |
-| `docs/cua-driver-guide.md` | 선택 구성요소: 화면 조작 도구 Cua Driver |
+| `docs/cua-driver-guide.md` | 이 저장소 작업용 선택 도구 Cua Driver의 상세 가이드와 시험 기록. 템플릿과 무관하다 (아래 "Cua Driver" 절) |
 | `examples/pilot-slugify/` | 작업 명세, 워커 결과물, 장부 기록의 실제 예시 |
 
 ### 프로젝트에 들어가는 파일 (`template/`)
@@ -95,3 +95,86 @@ Orca의 설정은 스크립트로 바꿀 수 없어서 화면에서 한 번 해�
 ## 문제가 생기면
 
 `setup\doctor.ps1`을 먼저 실행하고, `docs/troubleshooting.md`에서 증상을 찾는다.
+
+## Cua Driver (이 저장소 작업용 선택 도구)
+
+[Cua Driver](https://github.com/trycua/cua)는 Claude Code가 Windows 데스크톱 앱의 화면을 읽고 클릭하고 입력하게 해 주는 도구다. trycua/cua 저장소의 `libs/cua-driver`에 있다.
+
+**이 절은 이 저장소에서 작업하는 사람을 위한 것이고, 키트가 제공하는 템플릿과는 무관하다.**
+
+- `setup/`의 스크립트는 Cua Driver를 설치하지 않는다.
+- `template/`의 파일과 템플릿 설치 문서(`docs/setup-guide.md`)에는 Cua Driver에 관한 내용이 없다.
+- 템플릿을 넣은 프로젝트의 총괄·워커 환경은 Cua Driver 없이 동작한다.
+
+이 저장소에서는 Orca 화면을 직접 조작해야 할 때 썼다. 스크립트로 바꿀 수 없는 Orca 설정(OpenCode 인수 `--auto`)을 넣고 확인한 것이 그 예다. 필요할 때만 설치한다.
+
+아래는 요약이다. 도구별 인자, 오류 문구, 시험 기록은 `docs/cua-driver-guide.md`에 있다. 확인한 버전은 Windows 11의 Cua Driver 0.34.0이다.
+
+### 설치
+
+PowerShell에서 실행한다. 관리자 권한은 쓰지 않는다. 설치 스크립트는 바로 실행하지 않고 내려받아 읽은 뒤 실행한다.
+
+```powershell
+# 1. 설치 스크립트 두 개를 빈 폴더에 받는다. 받은 뒤 내용을 읽는다.
+$d = "<빈 작업 폴더>"
+Invoke-WebRequest -UseBasicParsing "https://cua.ai/driver/install.ps1" -OutFile "$d\install.ps1"
+Invoke-WebRequest -UseBasicParsing "https://cua.ai/driver/_install-common.psm1" -OutFile "$d\_install-common.psm1"
+
+# 2. 텔레메트리를 끄고, 로그온 자동 시작과 PATH 추가 없이 설치한다.
+$env:CUA_TELEMETRY_ENABLED = '0'; $env:CUA_DRIVER_RS_TELEMETRY_ENABLED = '0'
+powershell -NoProfile -ExecutionPolicy Bypass -File "$d\install.ps1" -NoAutoStart -NoPathUpdate
+
+# 3. 점검한다.
+$cua = "$env:LOCALAPPDATA\Programs\Cua\cua-driver\bin\cua-driver.exe"
+& $cua --version
+& $cua telemetry disable
+& $cua doctor
+
+# 4. 이 저장소 폴더에서 Claude Code에 로컬 스코프로 등록한다. 등록한 폴더의 세션에만 적용된다.
+claude mcp add --scope local --transport stdio cua-driver -- "$env:LOCALAPPDATA\Programs\Cua\cua-driver\bin\cua-driver.exe" mcp
+claude mcp get cua-driver
+```
+
+- **두 플래그를 빼면 PC 전체가 바뀐다.** 설치 스크립트의 기본값은 로그온 자동 시작 등록(관리자 권한 예약 작업, UAC 창이 뜬다)과 사용자 PATH 추가다. `-NoAutoStart`와 `-NoPathUpdate`가 이 둘을 끈다.
+- **등록 뒤 Claude Code를 다시 시작한다.** 그래야 세션에 `mcp__cua-driver__<도구>`가 로드된다.
+- **`cua-driver mcp-config --client claude`가 출력하는 명령은 쓰지 않는다.** 모든 프로젝트에 적용되는 `--scope user`로 등록한다.
+
+### 사용법
+
+Claude Code 세션에서 `mcp__cua-driver__<도구>`로 호출한다. 기본 순서는 다음과 같다.
+
+1. `list_windows`로 대상 창의 `pid`와 `window_id`를 찾는다.
+2. `get_window_state`로 그 창의 요소 목록과 스크린샷을 받는다.
+3. 요소의 `element_token`을 `click`, `set_value`, `type_text`에 넘겨 조작한다. 요소가 목록에 없을 때만 좌표(`x`, `y`)를 쓴다.
+4. `get_window_state`를 다시 호출해 결과를 확인한다.
+
+알아 둘 규칙:
+
+- **토큰은 다음 스냅샷이 찍히면 무효다.** 조작 직전에 받은 스냅샷의 토큰을 쓴다.
+- **좌표는 창 기준 스크린샷 픽셀이다.** 화면 좌표가 아니다. 좌표를 쓰기 전에 스크린샷이 포함된 `get_window_state`를 먼저 호출해야 한다.
+- **값을 바꿀 때는 `set_value`, 뒤에 덧붙일 때는 `type_text`를 쓴다.**
+- **`delivery_mode`는 기본값 `background`로 먼저 시도한다.** 거절 오류를 받았을 때만 `foreground`로 다시 보낸다. `foreground`는 창을 잠깐 앞으로 올리고 실제 키보드·마우스 입력을 넣는다.
+- **Electron 앱(Orca에서 확인).** 좌표 클릭은 `background`로 된다. 글자 입력, 키 입력, 스크롤은 `background`가 거절되어 `foreground`로 보내야 한다. 요소 목록이 매우 커서 응답이 잘리므로 `include_accessibility_tree: false`로 스크린샷만 받거나 `query`로 좁힌다.
+- **최소화된 창은 읽히지 않는다.** `bring_to_front`로 복원한 뒤 다시 읽는다.
+- **도구의 성공 보고를 그대로 믿지 않는다.** 응답의 `effect`가 `unverifiable`이면 새 스냅샷으로 확인한다.
+
+MCP 도구가 세션에 없으면 CLI로 쓴다. Git Bash에서 실행한다. Windows PowerShell 5.1은 JSON 인자의 큰따옴표를 깨뜨린다.
+
+```bash
+CUA="$LOCALAPPDATA/Programs/Cua/cua-driver/bin/cua-driver.exe"
+"$CUA" serve >/dev/null 2>&1 &     # 데몬 시작. CLI 호출에는 데몬이 필요하다
+"$CUA" describe <도구>             # 도구의 설명과 인자
+"$CUA" call <도구> '<JSON 인자>'
+"$CUA" stop                        # 데몬 종료
+```
+
+### 주의
+
+- **기본 권한 모드는 모든 앱에 입력을 허용한다.** 브라우저, 메신저, 메일 같은 실제 앱의 조작, `kill_app`, `clipboard_write`는 필요할 때만 시킨다.
+- **Orca의 워커 탭을 Cua Driver로 클릭하면 Orca가 그 터미널을 닫지 않는다.** 사용자가 넘겨받은 것으로 보기 때문이다. 그 탭은 직접 닫는다.
+- **확인한 범위가 좁다.** 실제 앱은 Orca 하나에서만 써 봤다. Chrome과 UWP 앱에서의 조작은 확인하지 못했다.
+
+### 제거
+
+- **등록만 제거:** `claude mcp remove cua-driver -s local`
+- **완전 제거:** `%LOCALAPPDATA%\Programs\Cua\cua-driver\bin`과 `%USERPROFILE%\.cua-driver`를 지운다. 공식 제거 스크립트(`https://cua.ai/driver/uninstall.ps1`)도 있지만 내용을 읽어 보지 않았다.

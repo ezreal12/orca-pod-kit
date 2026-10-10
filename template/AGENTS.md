@@ -30,28 +30,3 @@ Orca 지시문 없이 사용자가 직접 연 세션이라면 이 문서의 "총
 
 `worker_done`을 보낸 뒤에는 **멈추고 대기한다.** 추가 작업을 스스로 시작하지 않고, 할 일 목록이 남아 있어도 이어가지 않는다.
 후속 작업은 새 지시문과 새 `=== TASK ===`로 다시 온다.
-
-## 화면 조작 도구 (Cua Driver를 설치한 PC에서만)
-
-**명세가 GUI 조작이나 화면 확인을 요구할 때만** 쓴다. Cua Driver가 설치되지 않은 PC에서는 이 절을 무시하고, 명세가 화면 조작을 요구하면 `escalation`으로 알린다.
-MCP 서버(`cua-driver`)는 총괄(Claude Code)에만 등록돼 있으므로 워커는 CLI로 호출한다.
-
-```text
-CUA="$LOCALAPPDATA/Programs/Cua/cua-driver/bin/cua-driver.exe"
-"$CUA" serve >/dev/null 2>&1 &
-"$CUA" describe <도구>
-"$CUA" call <도구> '<JSON 인자>'
-"$CUA" stop
-```
-
-- **기본 순서.** `list_windows`로 대상 창의 `pid`와 `window_id`를 찾는다 → `get_window_state`로 요소와 스크린샷을 읽는다 → 요소의 `element_token`으로 조작한다 → `get_window_state`를 다시 호출해 결과를 확인한다. 토큰은 같은 창의 다음 스냅샷이 찍히면 무효다.
-- **요소가 먼저, 픽셀은 나중.** 요소가 트리에 없을 때만 `x`, `y`를 쓴다. 좌표는 화면 좌표가 아니라 창 기준 스크린샷 픽셀이고, 쓰기 전에 스크린샷이 포함된 `get_window_state`를 호출해야 한다.
-- **입력.** 값을 바꿀 때는 `set_value`, 기존 값 뒤에 덧붙일 때는 `type_text`를 쓴다.
-- **전경을 바꾸지 않는다.** `delivery_mode`는 기본값(`background`)으로 먼저 시도한다. `background_unavailable` 오류를 받았을 때만 `foreground`로 다시 보낸다.
-- **Electron·Chromium 창.** 요소 트리가 매우 클 수 있으므로 `"include_accessibility_tree":false`로 스크린샷만 받거나 `query`로 좁힌다. 좌표 클릭은 `background`로 되지만 글자 입력, 키 입력, 스크롤은 `background`가 거절된다.
-- **최소화된 창.** 읽기는 요소 0개와 스크린샷 오류로, 클릭은 `window_minimized`로 거절된다. `bring_to_front`로 복원하고 스냅샷을 다시 찍는다.
-- **도구의 성공 보고를 증거로 쓰지 않는다.** 응답의 `effect`가 `unverifiable`이면 새 스냅샷이나 다른 증거로 확인한 결과를 완료 보고에 적는다.
-- **인자를 지어내지 않는다.** `describe`로 확인한다. JSON 인자가 깨지지 않게 Bash에서 호출하고, 끝나면 `stop`으로 데몬을 내린다.
-- **명세에 없는 앱을 건드리지 않는다.** 사용자의 브라우저, 메신저, 메일을 조작하거나 `kill_app`, `clipboard_write`를 쓰는 일은 명세가 지시했을 때만 한다.
-
-워커가 Cua Driver를 실제로 호출할 수 있는지는 확인되지 않았다. 실행 파일이 저장소 밖에 있어 권한 설정에 막힐 수 있다. 막히면 `escalation`으로 알린다.
