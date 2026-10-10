@@ -71,7 +71,7 @@ if ($Project) {
         $root = (Resolve-Path -LiteralPath $Project).Path
         $required = @(
             'CLAUDE.md', 'AGENTS.md', 'opencode.json',
-            '.claude\settings.json', '.claude\hooks\lead-edit-guard.mjs', '.claude\hooks\guard-check.mjs',
+            '.claude\settings.json', '.claude\hooks\lead-edit-guard.mjs', '.claude\hooks\lead-inbox-gate.mjs', '.claude\hooks\guard-check.mjs',
             'docs\lead\playbook.md', 'docs\lead\task-spec-template.md', 'docs\lead\ledger.md',
             'docs\lead\plan.md', 'docs\lead\decisions.md', 'docs\lead\project-checks.md'
         )
@@ -86,6 +86,10 @@ if ($Project) {
             if (-not $parsed) { Add-Result fail '.claude\settings.json' 'JSON으로 읽히지 않는다.' }
             elseif ($raw -match 'lead-edit-guard\.mjs') { Add-Result ok '편집 가드 등록' '.claude\settings.json에 훅이 등록돼 있다.' }
             else { Add-Result warn '편집 가드 등록' '훅 등록이 없다. 총괄이 제품 코드를 고치는 것을 막아 주지 않는다.' }
+            if ($parsed) {
+                if ($raw -match 'lead-inbox-gate\.mjs') { Add-Result ok '수신 확인 훅 등록' '.claude\settings.json에 종료 훅이 등록돼 있다.' }
+                else { Add-Result warn '수신 확인 훅 등록' '종료 훅 등록이 없다. 총괄이 읽지 않은 워커 보고를 두고 턴을 끝내도 붙잡지 않는다.' }
+            }
         }
 
         if ((Test-Path -LiteralPath (Join-Path $root '.claude\hooks\guard-check.mjs')) -and $nodeMajor -ge 18) {
@@ -104,6 +108,42 @@ if ($Project) {
                 if ($cfg.permission) { Add-Result ok 'opencode.json' '권한 설정이 있다.' }
                 else { Add-Result warn 'opencode.json' 'permission 항목이 없다. 워커가 막아야 할 명령을 막지 못한다.' }
             } catch { Add-Result fail 'opencode.json' 'JSON으로 읽히지 않는다.' }
+        }
+
+        # 워커가 사람에게 물어보는 권한 규칙이 남았는지 본다. 워커 화면의 질문에는 아무도 답하지 못한다.
+        # 같은 권한과 같은 패턴의 뒤쪽 규칙이 앞쪽 규칙을 대신하므로, 대신할 규칙이 없는 ask만 센다.
+        if ((Test-Path -LiteralPath $oc) -and (Get-Command 'opencode' -ErrorAction SilentlyContinue)) {
+            Push-Location -LiteralPath $root
+            try {
+                $agentName = 'build'
+                # 5.1의 ConvertFrom-Json은 대소문자만 다른 키가 있으면 실패하므로 필요한 값만 찾아 읽는다.
+                try {
+                    $cfgText = (& opencode debug config 2>$null) -join "`n"
+                    if ($cfgText -match '"default_agent"\s*:\s*"([^"]+)"') { $agentName = $Matches[1] }
+                } catch { }
+                $rules = $null
+                try {
+                    $agentText = (& opencode debug agent $agentName 2>$null) -join "`n"
+                    $rules = @(($agentText.Substring($agentText.IndexOf('{')) | ConvertFrom-Json).permission)
+                } catch { }
+                if (-not $rules -or $rules.Count -eq 0) {
+                    Add-Result info '워커 권한 (묻는 규칙)' ("확인하지 못했다. OpenCode 에이전트 '{0}'의 권한 목록을 읽지 못했다." -f $agentName)
+                } else {
+                    $asks = @()
+                    for ($i = 0; $i -lt $rules.Count; $i++) {
+                        $rule = $rules[$i]
+                        if ($rule.action -ne 'ask') { continue }
+                        $final = $rule
+                        for ($k = $i + 1; $k -lt $rules.Count; $k++) {
+                            if ($rules[$k].permission -eq $rule.permission -and $rules[$k].pattern -eq $rule.pattern) { $final = $rules[$k] }
+                        }
+                        $label = "{0} {1}" -f $rule.permission, $rule.pattern
+                        if ($final.action -eq 'ask' -and $asks -notcontains $label) { $asks += $label }
+                    }
+                    if ($asks.Count -eq 0) { Add-Result ok '워커 권한 (묻는 규칙)' ("에이전트 '{0}'에 묻는 규칙이 없다." -f $agentName) }
+                    else { Add-Result warn '워커 권한 (묻는 규칙)' ("에이전트 '{0}'에 묻는 규칙 {1}개: {2}. Orca의 --auto가 승인하지만, 없애려면 이 프로젝트의 opencode.json에 allow나 deny로 적는다." -f $agentName, $asks.Count, ($asks -join '; ')) }
+                }
+            } finally { Pop-Location }
         }
 
         $checks = Join-Path $root 'docs\lead\project-checks.md'
