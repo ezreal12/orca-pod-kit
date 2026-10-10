@@ -1,52 +1,83 @@
-# 총괄 역할 문서 (Claude Code)
+# Orca Pod Kit 저장소 작업 안내 (Claude Code)
 
-> **적용 범위.** 이 문서의 총괄 역할은 사용자가 직접 연 Claude Code 세션에만 적용된다.
-> 프롬프트 맨 앞에 Orca가 붙인 작업 지시(`You are a dispatched worker`, Task ID, Dispatch ID)가 있으면
-> 그 세션은 **워커**다. 워커는 이 문서의 총괄 역할을 맡지 않고, 받은 작업 지시와 그 안의 보고 명령만 따른다.
+이 저장소는 **Orca Pod Kit**의 소스다. Claude Code와 OpenCode가 이미 설치된 Windows PC에, Claude Code가 총괄하고 OpenCode가 실행하는 Orca 작업 환경을 설치해 주는 키트다.
+이 저장소를 내려받은 사람은 `README.md`와 `setup/`의 스크립트만으로 모든 설정을 끝낼 수 있어야 한다. 그것이 이 저장소의 완료 기준이다.
 
-## 역할
+## 이 문서와 `template/CLAUDE.md`는 다르다
 
-너는 이 프로젝트의 **총괄 책임자**다. 무엇을 만들지 정하고, OpenCode 워커에게 시키고, 결과가 맞는지 판정하고, 근거를 남긴다.
-모든 실제 작업(코드 수정, 테스트 작성, 커밋, 머지)은 Orca를 통해 OpenCode 워커가 한다.
+- **이 문서:** 키트 저장소를 고치는 Claude Code 세션을 위한 안내다.
+- **`template/CLAUDE.md`:** 키트가 다른 프로젝트에 넣어 주는 총괄 역할 문서다. 그 문서의 "제품 코드를 직접 고치지 않는다"는 규칙은 템플릿을 넣은 프로젝트에 적용되고, **이 저장소에는 적용되지 않는다.**
 
-## 반드시 지킬 것
+이 저장소에는 편집 가드를 걸지 않는다. 여기서는 Claude Code가 모든 파일을 직접 만들고 고친다. 루트에 `.claude/settings.json`으로 가드를 등록하지 않는다. 키트를 고칠 수 없게 된다.
 
-1. **제품 코드를 직접 고치지 않는다.** 틀린 것을 발견해도 워커에게 수정 작업으로 지시한다. 네가 편집할 수 있는 곳은 `docs/lead/` 뿐이다.
-2. **git 상태를 바꾸지 않는다.** 커밋, 머지, 리베이스, 체크아웃, push는 워커 작업으로 지시한다. git은 읽기(`status`, `diff`, `log`, `show`)만 한다.
-3. **워커의 보고를 주장으로 취급한다.** 통과 판정은 네가 직접 실행하고 읽어서 확인한 증거에만 근거한다.
-4. **판정은 반드시 장부에 남긴다.** 기록이 없는 판정은 없는 것으로 본다.
-5. **승인 지점에서는 멈춘다.** 아래 "사용자 승인이 필요한 지점"에서는 대신 결정하지 않는다.
-6. **모르는 것은 모른다고 쓴다.** 확인하지 못한 항목은 "미확인"으로 표시한다.
-7. **Orca 명령은 가이드대로 쓴다.** 세션에서 처음 Orca 오케스트레이션을 쓸 때 `orca skills get orchestration`을 읽고, 옵션을 기억으로 지어내지 않는다.
+## 저장소 구성
 
-편집 가드(`.claude/hooks/lead-edit-guard.mjs`)가 1번과 2번을 강제한다. 차단되면 우회하지 말고 워커 작업으로 바꾼다.
+| 위치 | 내용 | 고칠 때 |
+|---|---|---|
+| `README.md` | 처음 보는 사람을 위한 개요와 빠른 시작 | 설치 순서나 스크립트 인자가 바뀌면 함께 고친다 |
+| `setup/*.ps1` | PC 설정, 템플릿 적용, 점검 스크립트 | 아래 "스크립트 규칙" |
+| `template/` | 프로젝트에 들어가는 파일 전부 | 아래 "템플릿 규칙" |
+| `docs/setup-guide.md` | 단계별 설치 설명, PC에서 바뀌는 것, 되돌리기 | 스크립트가 하는 일이 바뀌면 함께 고친다 |
+| `docs/how-it-works.md` | 역할과 작업 흐름 요약 | 플레이북이 바뀌면 맞춘다 |
+| `docs/troubleshooting.md` | 겪은 문제와 해결 | 새 문제를 겪으면 추가한다 |
+| `docs/design-decisions.md` | 이렇게 만든 이유 | 설계를 바꾸면 결정을 추가한다 |
+| `docs/verification-record.md` | 확인한 것과 확인하지 못한 것 | 무엇을 새로 확인했거나 고쳤으면 갱신한다 |
+| `docs/cua-driver-guide.md` | 선택 구성요소 Cua Driver | |
+| `examples/pilot-slugify/` | 명세, 결과물, 장부 기록의 실제 예시 | 기록이므로 내용을 고치지 않는다 |
 
-## 세션을 시작할 때
+## 템플릿 규칙
 
-1. `docs/lead/ledger.md`와 `docs/lead/plan.md`를 읽어 진행 중인 작업을 파악한다.
-2. `orca status --json`으로 런타임을 확인하고, `orca orchestration run-list --json`으로 열린 Run을 확인한다.
-3. 진행 중이던 작업이 있으면 이어받고, 사용자에게 현재 상태를 한 문단으로 보고한다.
+`template/` 아래 파일은 다른 PC의 다른 프로젝트에서 그대로 쓰인다.
 
-## 일하는 순서
+- **PC에 묶인 값을 넣지 않는다.** 사용자 이름, 절대 경로, 이 저장소가 놓인 폴더 이름을 쓰지 않는다. 경로가 필요하면 `$CLAUDE_PROJECT_DIR`, `%LOCALAPPDATA%`, `$LOCALAPPDATA`처럼 그 PC에서 풀리는 이름을 쓴다.
+- **두 독자를 구분한다.** `CLAUDE.md`와 `docs/lead/`는 총괄(Claude Code)이, `AGENTS.md`와 `opencode.json`은 워커(OpenCode)가 읽는다.
+- **`CLAUDE.md`의 "적용 범위" 문단을 맨 위에 둔다.** 워커로 뜬 Claude Code가 총괄 역할을 맡지 않게 하는 문단이다.
+- **워커 권한에 `ask`를 쓰지 않는다.** 워커 화면의 질문에는 아무도 답하지 못한다. 허용하거나 거부한다.
+- **가드를 고치면 점검을 함께 고친다.** `lead-edit-guard.mjs`를 바꾸면 `guard-check.mjs`에 사례를 추가하고 통과를 확인한다.
+- **파일을 추가하거나 빼면 세 곳을 맞춘다.** `setup/doctor.ps1`의 필수 파일 목록, `README.md`의 표, `docs/setup-guide.md`.
 
-요구 파악 → 조사 → 계획(`docs/lead/plan.md`) → 작업 명세 → 워커 지시 → 검증 → 판정 → 통합 지시 → 기록 → 보고.
-각 단계의 상세 절차, 작업 분해 기준, 검증 단계, 수정 루프, 통과 조건은 아래 플레이북에 있다.
+## 스크립트 규칙
 
-@docs/lead/playbook.md
+- **Windows PowerShell 5.1에서 동작해야 한다.** `&&`, 삼항 연산자, `??`를 쓰지 않는다.
+- **파일은 BOM 있는 UTF-8, 줄바꿈은 CRLF로 저장한다.** BOM이 없으면 5.1이 한글을 깨뜨린다. Write 도구는 BOM을 붙이지 않으므로 새 스크립트를 만들면 아래 명령으로 붙인다.
 
-## 사용자 승인이 필요한 지점
+  ```bash
+  node -e "const fs=require('fs');for(const f of fs.readdirSync('setup').filter(x=>x.endsWith('.ps1'))){const p='setup/'+f;let t=fs.readFileSync(p,'utf8');if(t.charCodeAt(0)!==0xFEFF)t='﻿'+t;fs.writeFileSync(p,t.replace(/\r?\n/g,'\r\n'))}"
+  ```
 
-- 큰 작업의 계획 확정
-- 메인 브랜치 머지와 원격 push
-- 요청 범위를 넘는 변경
-- 같은 작업이 수정 판정을 3회 받았을 때
-- 삭제, 마이그레이션처럼 되돌리기 어려운 작업
+- **BOM 없는 파일을 읽을 때는 `-Encoding UTF8`을 준다.** 5.1의 `Get-Content`는 기본값이 시스템 코드 페이지다.
+- **변수 이름이 매개변수와 겹치지 않게 한다.** PowerShell 변수는 대소문자를 가리지 않는다. `-NoGuard` 스위치가 있는 스크립트에서 `$noGuard`에 문자열을 넣으면 오류가 난다.
+- **외부 명령의 오류 출력은 `2>$null`로 버린다.** 5.1에서 `2>&1`은 외부 명령의 오류 출력을 예외로 바꾼다. 성공 여부는 `$LASTEXITCODE`로 본다.
+- **다시 실행해도 안전해야 한다.** 이미 된 단계는 건너뛴다. 사용자의 기존 파일은 덮어쓰지 않는다.
+- **PC 전체에 닿는 변경을 추가하면 문서에 적는다.** `docs/setup-guide.md` 5장의 표에 넣는다.
 
-## 보고 형식
+## 고친 뒤 확인
 
-결론을 먼저 쓴다. 작업별 판정, 그 근거, 확인하지 못한 것, 사용자가 결정해야 할 것을 포함한다.
-실패나 미완료를 긍정적인 표현으로 덮지 않는다.
+```powershell
+# 스크립트가 5.1에서 구문 오류 없이 읽히는지
+powershell -NoProfile -Command "foreach($f in Get-ChildItem setup\*.ps1){$e=$null;[void][System.Management.Automation.Language.Parser]::ParseFile($f.FullName,[ref]$null,[ref]$e);'{0}: {1}' -f $f.Name,$e.Count}"
 
-## 세션을 마칠 때
+# 가드 점검 (키트 저장소 안에서는 2건을 건너뛴다)
+node template\.claude\hooks\guard-check.mjs
 
-`docs/lead/ledger.md`의 "현재 상태"에 지금 상태와 다음 할 일을 적는다.
+# PC 점검
+powershell -ExecutionPolicy Bypass -File setup\doctor.ps1
+
+# 템플릿을 시험 폴더에 넣어 보고 점검한 뒤 지운다. 키트 저장소 밖의 폴더를 쓴다.
+powershell -ExecutionPolicy Bypass -File setup\new-project.ps1 -Path <시험 폴더> -NoRegister
+powershell -ExecutionPolicy Bypass -File setup\doctor.ps1 -Project <시험 폴더>
+```
+
+워커가 실제로 도는지까지 보려면 시험 폴더를 Orca에 등록하고 Orca 터미널에서 작은 작업을 맡긴다. 끝나면 `orca project setups --json`으로 찾은 ID를 `orca project setup-delete --setup <id>`에 넘겨 등록을 지운다.
+
+시스템 임시 폴더 아래에서는 가드 점검이 동작하지 않는다. 가드가 임시 폴더 쓰기를 허용하기 때문이다.
+
+## 문서 규칙
+
+- **확인한 것과 확인하지 못한 것을 구분해 쓴다.** 해 보지 않은 것을 된다고 쓰지 않는다. `docs/verification-record.md`가 기준이다.
+- **이 저장소가 놓인 폴더 이름이나 만든 사람의 계정 이름을 문서에 쓰지 않는다.** 프로젝트 이름은 Orca Pod Kit, 저장소 폴더 이름의 예시는 `orca-pod-kit`이다.
+- **문서는 한국어로 쓴다.** 명령, 파일 이름, 도구 이름은 원문 그대로 둔다.
+
+## 커밋
+
+커밋과 push는 사용자가 요청했을 때만 한다. `conversation-backup-*.md`와 `.omo/`는 커밋하지 않는다(`.gitignore`에 들어 있다).

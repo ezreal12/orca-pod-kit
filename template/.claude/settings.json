@@ -6,7 +6,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "\"C:\\Program Files\\nodejs\\node.exe\" \"C:\\Users\\Frameout_Dev\\Desktop\\work\\test5\\four\\.claude\\hooks\\lead-edit-guard.mjs\""
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/lead-edit-guard.mjs\""
           }
         ]
       }
@@ -21,9 +21,7 @@
       "Bash(git show:*)",
       "Bash(git branch --list:*)",
       "Bash(git worktree list:*)",
-      "Bash(node --test:*)",
-      "Edit(docs/lead/**)",
-      "Write(docs/lead/**)"
+      "Edit(docs/lead/**)"
     ]
   }
 }

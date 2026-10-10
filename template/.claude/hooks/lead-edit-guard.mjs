@@ -1,4 +1,4 @@
-// PreToolUse guard for Claude Code sessions in this repository.
+// PreToolUse guard for Claude Code sessions in a project that uses the lead/worker split.
 // The lead (and any Claude review worker) may edit files only under docs/lead/,
 // and may not change git state. All product changes go to OpenCode workers via Orca.
 // Exit code 2 blocks the tool call and returns stderr to the model.
@@ -88,11 +88,15 @@ if (isInside(tmpdir(), absolute) || isInside(join(homedir(), '.claude', 'project
   process.exit(0)
 }
 
-// Outside a git checkout, fall back to the session's project directory.
+// The project is the directory Claude Code was started in. A project can be a subfolder of a
+// git repository, so that directory wins when the target is inside it. A file elsewhere (another
+// worktree, for example) is judged against its own git checkout.
+const projectDir = process.env.CLAUDE_PROJECT_DIR
 const root =
+  (projectDir && isInside(projectDir, absolute) ? projectDir : null) ||
   findRepoRoot(dirname(absolute)) ||
   findRepoRoot(cwd) ||
-  process.env.CLAUDE_PROJECT_DIR ||
+  projectDir ||
   cwd
 const rel = relative(resolve(root), absolute).replace(/\\/g, '/')
 

@@ -38,6 +38,9 @@
 `docs/lead/task-spec-template.md` 양식을 쓴다. 대상, 변경, 제약, 소유 범위, 완료 기준, 제출할 증거를 모두 채운다.
 완료 기준이 확인 불가능하면("잘 동작할 것") 명세가 덜 된 것이다.
 
+- **긴 결과는 파일로 받는다.** Orca는 워커의 완료 보고 본문을 세 문장으로 요구한다. 조사 보고서처럼 긴 결과가 필요하면 명세에 결과를 쓸 파일 경로를 지정하고(워커가 쓸 수 있는 곳, `docs/lead/` 밖) `--report-path`로 알리게 한다.
+- **웹 조사는 도구 호출을 요구한다.** "웹에서 확인하라"고만 쓰면 워커가 검색 없이 기억으로 답한 사례가 있다. 명세에 "웹 도구를 실제로 호출할 것, 출처 URL을 붙일 것, 확인하지 못한 항목은 그렇게 적을 것"을 넣고, 워커 출력(`worker-read`)에서 도구 호출 기록을 확인한다.
+
 ## 4. 워커 운영 (Orca)
 
 세션에서 처음 쓸 때 `orca skills get orchestration`을 읽는다. 기본 흐름:
@@ -51,6 +54,7 @@ orca orchestration check --ack <deliveryId> --wait --types "worker_done,escalati
 ```
 
 - 실행 워커는 항상 `--agent opencode`다. 리뷰 전용 워커만 `--agent claude`를 쓴다.
+- **워커는 권한 질문에 답해 줄 사람이 없다.** 이 환경은 두 가지로 질문을 없앤다. Orca 설정(설정 → 에이전트 → OpenCode → 인수)의 `--auto`가 명시적으로 거부되지 않은 권한을 묻지 않고 승인하고, 이 프로젝트의 `opencode.json`이 막아야 할 것을 `deny`로 적어 둔다. 새로 막아야 할 명령이 생기면 `opencode.json`에 `deny`를 추가해 달라고 사용자에게 요청한다. 워커가 권한 질문에 멈춰 있으면 둘 중 하나가 빠진 것이므로 사용자에게 알린다.
 - 셸 명령은 한 번에 최대 10분이므로 `--timeout-ms`는 540000 이하로 둔다. 시간 초과는 실패가 아니라 다시 기다리라는 뜻이다.
 - 격리가 필요하면 `--worktree new-child --name <이름> --setup run`을 쓴다. 이어지는 작업은 같은 워커 터미널을 재사용한다(`worker-start --task <id> --terminal <핸들>`).
 - 워커의 질문(`question`)에는 명세와 계획 범위 안에서 `orca orchestration reply`로 답한다. 범위를 바꾸는 질문은 사용자에게 올린다.
@@ -144,3 +148,31 @@ orca terminal send --terminal <워커 터미널 핸들> --text "총괄이 후속
 ```text
 orca orchestration gate-create --task <taskId> --question "메인에 머지할까요?" --options '["yes","no"]' --json
 ```
+
+## 11. 화면 조작 도구 (Cua Driver, 설치한 경우에만)
+
+이 장은 선택 구성요소인 Cua Driver를 설치하고 이 프로젝트에 로컬 스코프 MCP 서버 `cua-driver`로 등록한 PC에서만 적용한다. 세션에 `mcp__cua-driver__<도구>`가 없고 실행 파일도 없으면 이 장을 건너뛰고, 화면 조작이 필요한 작업은 사용자에게 알린다.
+설치 절차, 도구별 인자, 실험 기록은 Orca Pod Kit 저장소의 `docs/cua-driver-guide.md`에 있다.
+
+- **쓰는 곳.** GUI가 있는 대상의 동작 확인(5장의 3단계)과 사용자가 요청한 화면 조작에 쓴다. 파일 편집이나 git 조작을 GUI로 대신해 편집 가드를 우회하는 데 쓰지 않는다.
+- **기본 순서.** `list_windows`로 대상 창의 `pid`와 `window_id`를 찾는다 → `get_window_state`로 요소와 스크린샷을 읽는다 → 요소의 `element_token`으로 조작한다 → `get_window_state`를 다시 호출해 결과를 확인한다. 토큰은 같은 창의 다음 스냅샷이 찍히면 무효다.
+- **요소가 먼저, 픽셀은 나중.** 요소가 트리에 없을 때만 `x`, `y`를 쓴다. 좌표는 화면 좌표가 아니라 창 기준 스크린샷 픽셀이고, 쓰기 전에 스크린샷이 포함된 `get_window_state`를 호출해야 한다.
+- **입력.** 값을 바꿀 때는 `set_value`, 기존 값 뒤에 덧붙일 때는 `type_text`를 쓴다.
+- **전경을 바꾸지 않는다.** `delivery_mode`는 기본값(`background`)으로 먼저 시도한다. `background_unavailable` 오류를 받았을 때만 `foreground`로 다시 보낸다.
+- **최소화된 창.** 클릭이 `window_minimized`로 거절되면 `bring_to_front`로 복원하고 스냅샷을 다시 찍는다.
+- **도구의 성공 보고는 주장이다.** 응답의 `effect`가 `unverifiable`이면 새 스냅샷이나 다른 증거로 확인한 뒤에만 성공으로 적는다.
+- **MCP 도구가 세션에 없으면 CLI로 쓴다.** 실행 파일은 PATH에 없으므로 전체 경로로 부르고, JSON 인자가 깨지지 않게 Bash에서 호출한다. 데몬을 띄우고, 호출하고, 끝나면 내린다. 인자는 `describe`로 확인하고 기억으로 지어내지 않는다.
+
+```text
+CUA="$LOCALAPPDATA/Programs/Cua/cua-driver/bin/cua-driver.exe"
+"$CUA" serve >/dev/null 2>&1 &
+"$CUA" describe <도구>
+"$CUA" call <도구> '<JSON 인자>'
+"$CUA" stop
+```
+
+- **알리고, 묻는다.** 화면에 창을 띄우는 시험은 시작 전에 무엇이 뜨는지 알린다. 사용자의 실제 앱(브라우저, 메신저, 메일)을 조작하는 일, `kill_app`, `clipboard_write`는 사용자가 요청했을 때만 한다.
+- **Electron 앱(Orca에서 확인).** 트리를 통째로 받으면 응답이 잘린다. 화면은 `include_accessibility_tree: false`로 스크린샷만 받고, 요소를 찾을 때는 `include_screenshot: false`와 `query`를 쓴다. 좌표 클릭은 `background`로 된다. 글자 입력, 키 입력, 스크롤은 `background`가 거절되므로 그때 `foreground`로 다시 보낸다. 줄여 받은 스크린샷의 좌표는 그대로 넘기면 드라이버가 환산한다. 좌표는 가장 최근에 받은 스크린샷 기준이다.
+- **세션 이름.** 여러 번 호출하는 작업은 같은 `session` 값을 넣고 끝나면 `end_session`으로 닫는다. 닫은 이름은 다시 쓰지 않는다.
+- **Orca 워커 탭을 조작하면 알린다.** GUI로 워커 터미널을 클릭하면 Orca가 그 터미널을 사용자가 넘겨받은 것으로 보고 `worker-release`를 보류한다. 터미널 정리가 사용자 몫으로 남았다고 보고한다.
+- **확인되지 않은 영역.** 키트가 확인한 실제 앱은 Electron 앱인 Orca 하나다. Chrome과 UWP 앱에서의 조작은 확인되지 않았다. 처음 다루는 앱은 스크린샷 읽기부터 해 보고, 알게 된 것을 `decisions.md`에 남긴다.
