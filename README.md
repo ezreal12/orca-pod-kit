@@ -65,6 +65,8 @@ Orca의 설정은 스크립트로 바꿀 수 없어서 화면에서 한 번 해�
 | `docs/troubleshooting.md` | 겪었던 문제와 해결 방법 |
 | `docs/design-decisions.md` | 이렇게 만든 이유 |
 | `docs/verification-record.md` | 실제로 확인한 것과 확인하지 못한 것 |
+| `docs/incident-2026-10-10-lead-worker-failure.md` | 총괄이 해결된 결과를 실패로 보고한 사고의 과정, 원인, 조치, 재시험 |
+| `docs/research/` | 위 사고의 해결책을 찾으려고 한 웹 조사의 종합 보고서와 원본 노트 |
 | `docs/cua-driver-guide.md` | 이 저장소 작업용 선택 도구 Cua Driver의 상세 가이드와 시험 기록. 템플릿과 무관하다 (아래 "Cua Driver" 절) |
 | `examples/pilot-slugify/` | 작업 명세, 워커 결과물, 장부 기록의 실제 예시 |
 
@@ -76,10 +78,11 @@ Orca의 설정은 스크립트로 바꿀 수 없어서 화면에서 한 번 해�
 | `docs/lead/playbook.md` | Claude Code | 작업 나누기, 워커 운영, 검증 단계, 수정 루프, 통과 조건 |
 | `docs/lead/task-spec-template.md` | Claude Code | 워커에게 주는 작업 명세 양식 |
 | `docs/lead/ledger.md`, `plan.md`, `decisions.md`, `project-checks.md` | Claude Code | 장부, 계획, 결정 기록, 검사 명령 |
-| `AGENTS.md` | OpenCode | 워커의 작업 규칙과 보고 방법 |
+| `AGENTS.md` | OpenCode | 워커의 작업 규칙, 결과 파일, 보고 방법 |
 | `opencode.json` | OpenCode | 워커 권한. 묻지 않고 허용하거나 거부한다 |
-| `.claude/settings.json` | Claude Code | 편집 가드 등록과 읽기 명령 허용 |
-| `.claude/hooks/lead-edit-guard.mjs` | Claude Code | 편집 가드. 총괄이 `docs/lead/` 밖을 고치거나 git 상태를 바꾸면 막는다 |
+| `.claude/settings.json` | Claude Code | 편집 가드와 수신 확인 훅 등록, 읽기 명령 허용 |
+| `.claude/hooks/lead-edit-guard.mjs` | Claude Code | 편집 가드. 총괄이 `docs/lead/` 밖을 고치거나 git 상태를 바꾸면 막는다. 메일함 조회 출력을 걸러 읽는 명령도 막는다 |
+| `.claude/hooks/lead-inbox-gate.mjs` | Claude Code | 수신 확인 훅. 총괄이 읽지 않은 워커 메시지를 두고 턴을 끝내려 하면 한 번 붙잡는다 |
 | `.claude/hooks/guard-check.mjs` | 사람 | 가드 자체 점검 |
 
 템플릿을 넣은 뒤 프로젝트마다 채울 곳은 두 군데다. `CLAUDE.md`의 "프로젝트" 절과 `docs/lead/project-checks.md`의 검사 명령이다.
@@ -89,6 +92,7 @@ Orca의 설정은 스크립트로 바꿀 수 없어서 화면에서 한 번 해�
 - **이 PC의 다른 프로젝트에도 닿는 변경이 있다.** Orca는 처음 실행될 때 Claude Code 전역 설정에 상태 훅을, OpenCode 설정 폴더에 상태 플러그인을 넣는다. 설치 스크립트는 Claude Code에 Orca 스킬 두 개를 전역으로 설치한다. Orca 밖에서는 아무 일도 하지 않지만 실행은 된다. 내용과 끄는 방법은 `docs/setup-guide.md` 5장에 있다.
 - **`--auto`는 Orca가 띄우는 모든 OpenCode에 적용된다.** 명시적으로 거부되지 않은 권한이 묻지 않고 승인된다. 템플릿의 `opencode.json`이 위험한 명령을 거부해 두지만, 템플릿을 넣지 않은 프로젝트에서 Orca로 OpenCode를 띄우면 거부 규칙 없이 실행된다.
 - **편집 가드는 실수를 막는 장치이지 보안 장치가 아니다.** 편집 도구와 git 변경 명령을 막지만 셸 명령으로 파일을 쓰는 것까지 막지는 못한다.
+- **워커의 결과는 파일로 온다.** 워커는 결과와 증거를 `.orca-pod/reports/` 아래 파일에 쓰고, 완료 보고에는 세 문장 요약만 넣는다. 이 폴더는 `.gitignore`에 들어간다. "결과 전문을 완료 보고 본문에 담아라"는 지시는 Orca의 규격과 충돌하므로 총괄이 지시하기 전에 되묻는다.
 - **오케스트레이션 명령은 Orca 터미널 안에서만 동작한다.** 총괄 Claude Code는 Orca 앱의 터미널에서 실행해야 워커를 띄울 수 있다.
 - **검증 범위.** 이 키트는 PC 한 대에서 만들고 확인했다. 확인한 버전과 확인하지 못한 항목은 `docs/verification-record.md`에 있다.
 

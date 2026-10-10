@@ -532,6 +532,23 @@ mcp__windows-mcp__ControlStatus: {"state":"ready","generation":1,"wait_seconds":
 
 이 시점에는 새 워커가 실제로 `--auto`로 뜨는지 확인하지 않았다. 같은 날 뒤에 새 워커를 띄워, 프로세스가 `opencode.exe --auto`로 실행되고 권한 질문 없이 완료 보고까지 가는 것을 확인했다(`docs/verification-record.md`). 결정 기록은 `docs/design-decisions.md`의 "OpenCode는 `--auto`로 실행한다"이다.
 
+### 5.15 Orca 화면 확인과 재시험 입력 (19:50경, 20:40~20:53)
+
+사용자 시험의 결과를 화면에서 확인하고, 템플릿을 고친 뒤 같은 지시문을 다시 넣는 데 썼다. 경위는 `docs/incident-2026-10-10-lead-worker-failure.md`에 있다.
+
+1. `orca_test` 탭의 화면을 스크린샷으로 받고, "Jump to bottom" 버튼을 `background` 클릭으로 눌러 최종 보고를 읽었다.
+2. 탭 줄의 "+" 버튼은 `background` 클릭 두 번이 반영되지 않았다. `foreground` 클릭으로 메뉴가 열렸다.
+3. 열린 메뉴의 항목("새로운 Terminal: Git Bash")은 `background`와 `foreground` 클릭 모두 반영되지 않았다. 원인은 확인하지 못했다.
+4. `press_key`(Escape)로 메뉴를 닫고 `press_key`에 `key: "t"`, `modifiers: ["ctrl"]`을 `foreground`로 보내 새 터미널 탭을 열었다. 응답 문구는 `Sent t via SendInput`이었지만 Ctrl+T로 동작했다.
+5. 터미널에 `claude --model haiku`와 지시문(354자)을 `type_text`(`foreground`)로 넣었다. Claude Code가 띄운 선택 질문 두 번은 `press_key`(Enter, `foreground`)로 추천안을 골랐다.
+6. 접근성 트리는 `query`를 주어도 요소 0개(`ax_tree_empty`)로 왔다. 5.13에서는 같은 창에서 요소가 왔으므로 화면 상태에 따라 다르다.
+
+이번에 알게 된 것:
+
+- **`background` 클릭이 반영되지 않는 버튼이 있다.** 응답은 성공으로 오므로 스크린샷으로 확인해야 한다. 반영되지 않았을 때만 `foreground`로 다시 보낸다.
+- **메뉴 항목이 눌리지 않으면 단축키를 쓴다.** 메뉴에 단축키가 적혀 있으면 `press_key`의 `modifiers`로 보낸다.
+- **워커 탭은 누르지 않았다.** 5.12에서 워커 탭을 눌렀다가 Orca가 터미널 해제를 보류했기 때문이다. 워커의 진행은 `orca terminal read`와 워커 세션 기록으로 봤고, 이번에는 워커 터미널이 정상 해제됐다.
+
 ## 6. 비교
 
 같은 시험 창 기준이다. Windows-MCP는 실제 앱에서 써 보지 않았으므로 실제 앱에서의 두 도구 차이는 확인하지 못했다.

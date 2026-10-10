@@ -69,7 +69,7 @@ powershell -ExecutionPolicy Bypass -File setup\new-project.ps1 -Path C:\work\my-
 
 | 단계 | 하는 일 |
 |---|---|
-| 1. 복사 | `template\` 아래 파일을 대상 폴더에 넣는다. 이미 있는 파일은 건너뛰고 목록으로 알려 준다. `.gitignore`에 `.omo/`와 `.claude/settings.local.json`을 넣는다 |
+| 1. 복사 | `template\` 아래 파일을 대상 폴더에 넣는다. 이미 있는 파일은 건너뛰고 목록으로 알려 준다. `.gitignore`에 `.omo/`, `.orca-pod/`, `.claude/settings.local.json`을 넣는다 |
 | 2. git | git 저장소가 아니면 `git init`을 한다. 커밋이 하나도 없는 저장소면 템플릿 파일로 첫 커밋을 만든다. 기존 저장소에는 커밋하지 않는다 |
 | 3. 점검 | 편집 가드 자체 점검(`guard-check.mjs`)을 돌린다 |
 | 4. 등록 | Orca가 실행 중이면 프로젝트로 등록한다 |
@@ -87,7 +87,7 @@ powershell -ExecutionPolicy Bypass -File setup\new-project.ps1 -Path C:\work\my-
 - **`CLAUDE.md`:** 템플릿 내용을 기존 문서 앞에 넣는다. "적용 범위" 문단이 맨 위에 와야 워커로 뜬 Claude가 총괄 역할을 맡지 않는다.
 - **`AGENTS.md`:** 템플릿 내용을 추가한다.
 - **`opencode.json`:** 템플릿의 `permission` 항목을 기존 설정에 합친다.
-- **`.claude\settings.json`:** 템플릿의 `hooks.PreToolUse` 항목과 `permissions.allow` 항목을 기존 설정에 합친다.
+- **`.claude\settings.json`:** 템플릿의 `hooks.PreToolUse` 항목, `hooks.Stop` 항목, `permissions.allow` 항목을 기존 설정에 합친다.
 
 넣은 파일은 커밋해야 한다. Orca가 새 워크트리를 만들면 커밋된 파일만 따라간다.
 
@@ -133,8 +133,8 @@ Orca 터미널 안에서 실행한 Claude Code는 훅을 통해 도구 호출 �
 4. **왕복 확인.** 작은 작업을 요청한다. 예: "문자열을 URL 슬러그로 바꾸는 함수와 테스트를 만들어 줘. 커밋은 하지 마." 다음 순서로 진행되면 정상이다.
    - 총괄이 `docs\lead\plan.md`에 계획을 적고 작업 명세를 쓴다.
    - Orca에 새 탭이 생기고 OpenCode가 명세를 받아 작업한다. 권한 질문이 뜨지 않는다.
-   - 워커가 완료 보고를 보내고 멈춘다.
-   - 총괄이 테스트를 직접 돌리고 diff를 읽은 뒤 판정을 `docs\lead\ledger.md`에 적고 보고한다.
+   - 워커가 결과를 `.orca-pod\reports\` 아래 파일에 쓰고, 세 문장짜리 완료 보고를 보낸 뒤 멈춘다.
+   - 총괄이 결과 파일을 읽고, 테스트를 직접 돌리고 diff를 읽은 뒤 판정을 `docs\lead\ledger.md`에 적고 보고한다. 그다음에 워커를 해제한다.
 
 실제 진행 예시는 `examples/pilot-slugify/`에 있다.
 
@@ -145,7 +145,7 @@ Orca 터미널 안에서 실행한 Claude Code는 훅을 통해 도구 호출 �
 | 되돌릴 것 | 방법 |
 |---|---|
 | 프로젝트의 템플릿 | 넣은 파일을 지운다. 목록은 README의 표 |
-| 편집 가드만 끄기 | `.claude\settings.json`에서 `hooks` 항목을 지운다. 한 세션만 끄려면 환경변수 `ORCA_LEAD_GUARD=off`로 Claude Code를 연다 |
+| 편집 가드와 수신 확인 훅 끄기 | `.claude\settings.json`에서 `hooks` 항목을 지운다. 하나만 끄려면 `PreToolUse`(편집 가드)나 `Stop`(수신 확인 훅)만 지운다. 한 세션만 끄려면 환경변수 `ORCA_LEAD_GUARD=off`로 Claude Code를 연다 |
 | OpenCode `--auto` | Orca 설정 → 에이전트 → OpenCode → 인수 칸을 비운다 |
 | Claude Code 전역 설정의 Orca 훅 | Orca 설정 → 에이전트 → "Agent 상태 훅"을 끈다. 또는 `orca agent hooks off`. Orca의 상태 표시가 함께 사라진다 |
 | Orca 스킬 | `%USERPROFILE%\.claude\skills`와 `%USERPROFILE%\.agents\skills`에서 `orca-cli`, `orchestration` 폴더를 지운다 |

@@ -22,6 +22,8 @@
 | `docs/troubleshooting.md` | 겪은 문제와 해결 | 새 문제를 겪으면 추가한다 |
 | `docs/design-decisions.md` | 이렇게 만든 이유 | 설계를 바꾸면 결정을 추가한다 |
 | `docs/verification-record.md` | 확인한 것과 확인하지 못한 것 | 무엇을 새로 확인했거나 고쳤으면 갱신한다 |
+| `docs/incident-*.md` | 사고 기록. 과정, 원인, 조치, 재시험 | 기록이므로 사실 관계를 고치지 않는다. 조치의 상태가 바뀌면 그 부분만 갱신한다 |
+| `docs/research/` | 사고 해결책을 찾으려고 한 웹 조사의 보고서와 원본 노트 | 기록이므로 내용을 고치지 않는다. 원본 노트는 인용을 보존하려고 영어로 남긴 것이다 |
 | `docs/cua-driver-guide.md` | 이 저장소 작업용 선택 도구 Cua Driver의 상세 가이드. 템플릿과 무관하다 | 요약인 `README.md`의 "Cua Driver" 절과 맞춘다 |
 | `examples/pilot-slugify/` | 명세, 결과물, 장부 기록의 실제 예시 | 기록이므로 내용을 고치지 않는다 |
 
@@ -34,6 +36,8 @@
 - **`CLAUDE.md`의 "적용 범위" 문단을 맨 위에 둔다.** 워커로 뜬 Claude Code가 총괄 역할을 맡지 않게 하는 문단이다.
 - **워커 권한에 `ask`를 쓰지 않는다.** 워커 화면의 질문에는 아무도 답하지 못한다. 허용하거나 거부한다.
 - **가드를 고치면 점검을 함께 고친다.** `lead-edit-guard.mjs`를 바꾸면 `guard-check.mjs`에 사례를 추가하고 통과를 확인한다.
+- **가드와 훅이 워커를 가리는 기준을 바꾸지 않는다.** 워커(OpenCode)인지는 훅 입력의 `hook_source`와 환경변수 `OPENCODE`로만 가린다. Orca가 모든 터미널에 넣는 `ORCA_`로 시작하는 변수를 기준으로 쓰지 않는다. 그렇게 했다가 Orca 안의 총괄에게 가드가 걸리지 않은 적이 있다.
+- **워커의 결과는 파일로 받는 구조를 유지한다.** 워커 규칙이나 명세 양식에 "결과를 완료 보고 본문에 담는다"는 길을 다시 만들지 않는다.
 - **Cua Driver를 템플릿에 넣지 않는다.** Cua Driver는 이 저장소에서 작업할 때 선택적으로 쓰는 도구이고 템플릿과 무관하다. `template/`, `setup/`, 그리고 템플릿의 설치와 운영을 다루는 문서(`docs/setup-guide.md`, `docs/how-it-works.md`, `docs/troubleshooting.md`, `docs/design-decisions.md`, `docs/verification-record.md`)에 적지 않는다. `README.md`의 "Cua Driver" 절과 `docs/cua-driver-guide.md`에만 적는다.
 - **파일을 추가하거나 빼면 세 곳을 맞춘다.** `setup/doctor.ps1`의 필수 파일 목록, `README.md`의 표, `docs/setup-guide.md`.
 

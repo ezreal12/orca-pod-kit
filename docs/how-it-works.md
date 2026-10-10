@@ -56,7 +56,7 @@ Orca는 워커 프롬프트 앞에 보고 규칙을 자동으로 붙인다. 워�
 
 ## 작업 명세
 
-워커가 다른 맥락 없이 읽고 일할 수 있어야 한다. 여섯 항목을 채운다.
+워커가 다른 맥락 없이 읽고 일할 수 있어야 한다. 일곱 항목을 채운다.
 
 | 항목 | 내용 |
 |---|---|
@@ -65,7 +65,10 @@ Orca는 워커 프롬프트 앞에 보고 규칙을 자동으로 붙인다. 워�
 | 제약 | 지켜야 할 호환성, 건드리면 안 되는 부분 |
 | 소유 범위 | 수정해도 되는 파일 경계 |
 | 완료 기준 | 통과해야 할 테스트나 확인 가능한 출력 |
-| 제출할 증거 | 실행한 명령과 실제 출력, 수정한 파일 목록, 남은 문제 |
+| 결과 파일 | 워커가 결과와 증거를 전부 쓰는 파일. 기본 위치 `.orca-pod/reports/`. 실행한 명령과 실제 출력, 수정한 파일 목록, 남은 문제가 들어간다 |
+| 할 수 없을 때 | 조건을 바꾸지 않고, 무엇이 왜 안 되는지와 대안을 결과 파일에 적어 실패로 보고한다 |
+
+**결과는 완료 보고의 본문이 아니라 파일로 받는다.** 완료 보고에는 세 문장 요약과 결과 파일 경로만 온다. 총괄은 파일을 직접 읽어 판정하고, 부족하면 워커를 해제하지 않고 같은 워커에게 후속 지시를 보낸다. Orca는 첫 완료 보고로 작업을 확정하고 본문은 셸 인자로 전달되다가 깨질 수 있어서, 본문에 결과를 싣는 방식은 쓰지 않는다. 경위는 `docs/incident-2026-10-10-lead-worker-failure.md`에 있다.
 
 실제 명세 예시는 `examples/pilot-slugify/spec-T-2.md`에 있다.
 
@@ -123,10 +126,13 @@ Orca는 워커 프롬프트 앞에 보고 규칙을 자동으로 붙인다. 워�
 
 | 장치 | 위치 | 막는 것 |
 |---|---|---|
-| 편집 가드 | `.claude/hooks/lead-edit-guard.mjs` | Claude Code가 `docs/lead/` 밖 파일을 편집 도구로 고치는 것, git 상태를 바꾸는 명령 |
+| 편집 가드 | `.claude/hooks/lead-edit-guard.mjs` | Claude Code가 `docs/lead/` 밖 파일을 편집 도구로 고치는 것, git 상태를 바꾸는 명령, 메일함 조회(`orca orchestration check`) 출력을 파이프로 거르는 명령 |
+| 수신 확인 훅 | `.claude/hooks/lead-inbox-gate.mjs` | 총괄이 읽지 않은 워커 메시지를 두고 턴을 끝내는 것. 메시지마다 한 번 붙잡는다 |
 | 워커 편집 거부 | `opencode.json`의 `permission.edit` | OpenCode 워커가 `CLAUDE.md`, `AGENTS.md`, `opencode.json`, `.claude/`, `docs/lead/`를 고치는 것 |
 | 워커 명령 거부 | `opencode.json`의 `permission.bash` | `git push`, `git reset --hard`, `git clean` 등 |
 | 저장소 밖 접근 거부 | `opencode.json`의 `permission.external_directory` | 워커가 저장소 밖 폴더를 읽고 쓰는 것. OpenCode 설정 폴더만 허용 |
+| 묻는 규칙 제거 | `opencode.json`의 `doom_loop`, `question`, `read` | 워커가 사람에게 물어보고 멈추는 것. 반복 호출 감지, 질문 도구, `.env` 읽기를 거부로 둔다 |
 
-편집 가드는 Claude Code에만 적용된다. OpenCode가 Claude Code 훅을 함께 실행하는 구성에서도 워커의 편집은 통과시킨다.
+편집 가드와 수신 확인 훅은 Claude Code에만 적용된다. OpenCode가 Claude Code 훅을 함께 실행하는 구성에서도 워커는 통과시킨다. 워커인지는 훅 입력의 `hook_source`로 가린다.
+수신 확인 훅은 안전망이다. 훅이 오류로 끝나면 Claude Code는 종료를 허용하고, 턴이 끝난 뒤 도착한 메시지에는 훅이 돌지 않는다. 그래서 총괄은 결론을 쓰기 전과 세션을 시작할 때 메일함을 직접 본다.
 가드는 실수를 막는 장치다. 셸 명령으로 파일을 쓰는 것까지 막지는 못하므로 역할 문서의 규칙과 함께 쓴다.
