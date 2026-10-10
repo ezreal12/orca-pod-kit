@@ -57,7 +57,15 @@ orca orchestration check --ack <deliveryId> --wait --types "worker_done,escalati
 - 도착한 메시지를 전부 처리한 뒤에 `--ack` 한다. 완료 보고의 Task ID와 Dispatch ID가 지금 기다리던 것과 같은지 대조한다.
 - 대기가 세 번 연속 비면 `orca orchestration worker-list --json`으로 상태를 확인한다. 프로세스가 끝났다는 확실한 증거 없이 중단하거나 재시도하지 않는다.
 - 완료가 확정된 워커 터미널은 재사용하거나 `worker-release`로 해제한다. 방치하지 않는다.
-- 워커가 사람만 답할 수 있는 프롬프트에 멈춰 있으면(`worker-show`의 `agentWait`) 사용자에게 알린다.
+- 워커가 사람만 답할 수 있는 프롬프트에 멈춰 있으면(`worker-show`의 `agentWait`) 사용자에게 알린다. 대신 답하지 않는다.
+- **쉬고 있는 워커는 메일함을 보지 않는다.** `orca orchestration send --to dispatch:<id>`는 메시지를 쌓아 둘 뿐 워커를 깨우지 않는다. 워커가 일하는 중이면 다음 확인 시점에 읽지만, 턴을 끝내고 쉬고 있으면 읽지 않는다. 완료 보고 없이 쉬고 있는 워커(`worker-show`의 `activity`가 `working`이 아님)에게 후속 지시를 보냈다면, 이어서 워커 터미널에 직접 알린다.
+
+```text
+orca orchestration send --to dispatch:<dispatchId> --subject "<제목>" --body "<후속 지시>" --json
+orca terminal send --terminal <워커 터미널 핸들> --text "총괄이 후속 지시를 보냈습니다. 지시문의 check 명령으로 읽고 작업을 이어가세요." --enter --json
+```
+
+- 첫 대기(540초)가 비면 다음 대기를 걸기 전에 `worker-show`로 워커 상태를 본다. 멈춤을 9분씩 기다려서 알아내지 않는다.
 
 ## 5. 검증 단계
 

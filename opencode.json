@@ -20,7 +20,8 @@
       "rm -rf ~*": "deny"
     },
     "external_directory": {
-      "*": "ask"
+      "*": "deny",
+      "~/.config/opencode/**": "allow"
     }
   }
 }
