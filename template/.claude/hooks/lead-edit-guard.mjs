@@ -16,6 +16,10 @@ const GIT_MUTATION = new RegExp(
   'i'
 )
 
+// The inbox command piped into a filter. A filtered inbox read hides the messages the lead did
+// not expect, so it has to be read whole. `||` is not a pipe.
+const INBOX_FILTER = /\borca(\.exe)?[^|;&\n]*\borchestration\s+check\b[^|;&\n]*\|(?!\|)/i
+
 function block(message) {
   process.stderr.write(message + '\n')
   process.exit(2)
@@ -59,10 +63,9 @@ if (process.env.ORCA_LEAD_GUARD === 'off') process.exit(0)
 
 // OpenCode (oh-my-openagent) also runs Claude Code hooks from .claude/settings.json.
 // The guard constrains Claude Code only; OpenCode workers are the ones that edit.
-const fromOpenCode =
-  input.hook_source === 'opencode-plugin' ||
-  Boolean(process.env.ORCA_OPENCODE_AGENT) ||
-  Boolean(process.env.OPENCODE)
+// ORCA_OPENCODE_AGENT is not a usable signal: Orca sets it in every terminal it opens,
+// including the one the lead's Claude Code runs in.
+const fromOpenCode = input.hook_source === 'opencode-plugin' || Boolean(process.env.OPENCODE)
 if (fromOpenCode) process.exit(0)
 
 const tool = input.tool_name || ''
@@ -70,7 +73,14 @@ const args = input.tool_input || {}
 const cwd = input.cwd || process.cwd()
 
 if (tool === 'Bash' || tool === 'PowerShell') {
-  if (GIT_MUTATION.test(stripQuoted(String(args.command || '')))) {
+  const bare = stripQuoted(String(args.command || ''))
+  // `2>&1` holds an `&` that is not a command separator.
+  if (INBOX_FILTER.test(bare.replace(/\d*>&\d+/g, ' '))) {
+    block(
+      '수신 가드: orca orchestration check 의 출력은 걸러 읽지 않습니다. 파이프(| grep, | head, | Select-String 등)를 빼고 전체를 읽으세요. 걸러 낸 출력에서는 예상하지 못한 메시지가 보이지 않습니다. 대기 중 keepalive 줄은 표준 오류로 나오므로 2>/dev/null (PowerShell은 2>$null)로 버립니다.'
+    )
+  }
+  if (GIT_MUTATION.test(bare)) {
     block(
       '편집 가드: 총괄은 git 상태를 바꾸지 않습니다. 커밋, 머지, 체크아웃 등은 Orca로 OpenCode 워커에 작업으로 지시하세요. git은 status, diff, log, show만 사용합니다.'
     )

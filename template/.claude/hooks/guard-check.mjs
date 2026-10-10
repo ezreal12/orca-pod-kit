@@ -66,7 +66,25 @@ const cases = [
   ['unreadable hook input', 'not json', BLOCK],
   ['OpenCode edit via hook_source', { hook_source: 'opencode-plugin', ...edit(join(project, 'src', 'app.js')) }, ALLOW],
   ['OpenCode git commit via hook_source', { hook_source: 'opencode-plugin', ...shell('git commit -m x') }, ALLOW],
-  ['OpenCode edit via Orca env', edit(join(project, 'src', 'app.js')), ALLOW, { ORCA_OPENCODE_AGENT: 'opencode' }],
+  ['OpenCode edit via OPENCODE env', edit(join(project, 'src', 'app.js')), ALLOW, { OPENCODE: '1' }],
+  // Orca sets ORCA_OPENCODE_AGENT in every terminal, so it must not switch the guard off.
+  ['lead inside an Orca terminal edits product file', edit(join(project, 'src', 'app.js')), BLOCK, { ORCA_OPENCODE_AGENT: 'opencode' }],
+  ['lead inside an Orca terminal runs git commit', shell('git commit -m x'), BLOCK, { ORCA_OPENCODE_AGENT: 'opencode' }],
+  [
+    'inbox check read whole',
+    shell('orca orchestration check --wait --types "worker_done,escalation,question" --timeout-ms 120000 --json 2>/dev/null'),
+    ALLOW
+  ],
+  ['inbox check piped into grep', shell('orca orchestration check --ack delivery_1 --json 2>&1 | grep -E acknowledged'), BLOCK],
+  ['inbox check piped into head', shell('orca orchestration check --wait --json | head -c 8000'), BLOCK],
+  ['inbox check piped into Select-String', shell('orca orchestration check --json | Select-String acknowledged', 'PowerShell'), BLOCK],
+  ['inbox check with a fallback command', shell('orca orchestration check --json || echo failed'), ALLOW],
+  ['other orca output piped', shell('orca orchestration worker-list --json | head -c 4000'), ALLOW],
+  [
+    'spec text that mentions a piped check',
+    shell('orca orchestration worker-start --spec "orca orchestration check | grep 은 쓰지 않는다" --json'),
+    ALLOW
+  ],
   ['guard switched off by the user', edit(join(project, 'src', 'app.js')), ALLOW, { ORCA_LEAD_GUARD: 'off' }],
   // Without CLAUDE_PROJECT_DIR the guard falls back to the git checkout or the working directory.
   ['no project dir: docs/lead by relative path', edit('docs/lead/ledger.md', 'Write'), ALLOW, { CLAUDE_PROJECT_DIR: null, ORCA_GUARD_CHECK_NOTE: 'cwd' }],
