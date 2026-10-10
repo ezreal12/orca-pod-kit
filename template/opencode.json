@@ -6,6 +6,7 @@
       "CLAUDE.md": "deny",
       "AGENTS.md": "deny",
       "opencode.json": "deny",
+      "opencode.jsonc": "deny",
       ".claude/**": "deny",
       "docs/lead/**": "deny"
     },
@@ -19,9 +20,17 @@
       "rm -rf /*": "deny",
       "rm -rf ~*": "deny"
     },
+    "read": {
+      "*": "allow",
+      "*.env": "deny",
+      "*.env.*": "deny",
+      "*.env.example": "allow"
+    },
     "external_directory": {
       "*": "deny",
       "~/.config/opencode/**": "allow"
-    }
+    },
+    "doom_loop": "deny",
+    "question": "deny"
   }
 }

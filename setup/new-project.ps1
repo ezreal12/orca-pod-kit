@@ -105,7 +105,7 @@ if ($NoGuard) {
 
 # .gitignore에 하네스가 만드는 폴더를 넣는다.
 $ignorePath = Join-Path $target '.gitignore'
-$ignoreLines = @('.omo/', '.claude/settings.local.json')
+$ignoreLines = @('.omo/', '.orca-pod/', '.claude/settings.local.json')
 $existingIgnore = @()
 # Windows PowerShell 5.1은 BOM 없는 파일을 시스템 코드 페이지로 읽으므로 UTF-8을 명시한다.
 if (Test-Path -LiteralPath $ignorePath) { $existingIgnore = @(Get-Content -LiteralPath $ignorePath -Encoding UTF8) }
