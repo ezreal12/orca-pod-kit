@@ -3,6 +3,10 @@
 Orca Pod Kit을 새 PC에 설치하는 순서와, 그 과정에서 PC에 무엇이 바뀌는지 적은 문서다.
 빠르게 따라 하려면 `README.md`의 "빠른 시작"만 봐도 된다. 이 문서는 각 단계가 무엇을 하는지, 스크립트 없이 직접 하려면 어떻게 하는지, 되돌리려면 어떻게 하는지를 다룬다.
 
+## 정책: 프로젝트마다 설치
+
+Orca 스킬, 훅, 플러그인 같은 Orca 자산은 **사용자 전역(`~/.claude/skills`, `~/.claude/settings.json`, `~/.config/opencode/plugins`, `~/.orca`)** 이 아니라 **프로젝트마다 그 프로젝트 폴더 안에만** 둔다. setup-pc.ps1은 Orca 자산을 사용자 전역에 자동으로 추가하지 않는다. 필요한 프로젝트의 Orca 터미널에서 `orca skills install ...`을 그 프로젝트 한정으로 실행한다. 끄는 방법은 7장 "되돌리기".
+
 ## 1. 준비물 확인
 
 | 항목 | 확인 명령 | 조건 |
@@ -13,6 +17,7 @@ Orca Pod Kit을 새 PC에 설치하는 순서와, 그 과정에서 PC에 무엇�
 | git | `git --version` | |
 
 이 키트는 Claude Code와 OpenCode를 설치해 주지 않는다. 두 도구가 각자 정상 동작하는 상태에서 시작한다.
+
 OpenCode에 플러그인이나 스킬을 이미 갖춰 두었다면 그대로 쓰인다. Orca는 사용자의 OpenCode를 그대로 실행하고 설정 폴더를 바꿔치기하지 않는다.
 
 키트를 만들 때 확인한 버전은 `docs/verification-record.md`에 있다.
@@ -32,10 +37,10 @@ powershell -ExecutionPolicy Bypass -File setup\setup-pc.ps1 -InstallOrca
 | 3. Orca | 설치 여부를 본다. `-InstallOrca`를 주면 공식 릴리스에서 설치 파일을 받아 서명을 확인한 뒤 설치한다 | https://onorca.dev/download |
 | 4. PATH | Orca CLI 폴더를 사용자 PATH에 넣는다 | Orca 설정 → 일반 → Orca CLI |
 | 5. 실행 | Orca를 열고 런타임이 응답하는지 본다 | Orca 앱을 연 뒤 `orca status --json` |
-| 6. 스킬 | Claude Code에 Orca 스킬 `orca-cli`, `orchestration`을 설치한다 | `orca skills install --skill orca-cli --skill orchestration --agent claude-code` |
+| 6. Orca 자산 검사 | 사용자 전역(`~/.claude/skills`, `~/.claude/settings.json`, `~/.config/opencode/plugins`, `~/.orca`)에 Orca 자산이 남아 있지 않은지 검사한다. 설치하지 않는다. 남아 있으면 [주의]로 보고하고 `5장 "전역 Orca 자산 정리"`를 가리킨다 | 직접 확인 |
 | 7. 안내 | 사람이 직접 해야 하는 설정을 알려 준다 | 3장 |
 
-선택 인자: `-NoPath`, `-NoSkills`, `-NoBackup`. 각각 해당 단계를 건너뛴다.
+선택 인자: `-NoPath`, `-NoBackup`. 각각 해당 단계를 건너뛴다. `-NoSkills`는 더 이상 쓰지 않는다 (스킬을 자동으로 설치하지 않으므로).
 
 Orca 설치 파일은 서명 상태가 유효하고 서명자가 SignPath Foundation일 때만 실행한다. Orca의 Windows 빌드는 이 기관이 서명한다. 조건에 맞지 않으면 실행하지 않고 멈춘다.
 
@@ -55,9 +60,15 @@ Orca 설치 파일은 서명 상태가 유효하고 서명자가 SignPath Founda
 
 **확인.** 설정 뒤에 뜬 워커는 프로세스 목록에서 `opencode.exe --auto`로 보인다.
 
-### 3.2 Agent 상태 훅 (기본값 켜짐, 그대로 둔다)
+### 3.2 Orca 스킬 그 프로젝트 한정으로 설치 (필수)
 
-설정 → 에이전트의 "Agent 상태 훅"이 켜져 있어야 Orca가 워커의 작업 중, 대기, 완료 상태와 멈춤을 알아챈다. 이 훅이 PC의 다른 프로젝트에도 닿는다는 점은 5장에 있다.
+키트는 Orca 스킬을 자동으로 설치하지 않는다 (정책). 그 프로젝트의 Orca 터미널에서 한 번 실행한다.
+
+```powershell
+orca skills install --skill orca-cli --skill orchestration --agent claude-code
+```
+
+이 명령을 그 프로젝트 폴더의 터미널에서 실행하면 그 프로젝트의 Claude Code 세션에서만 두 스킬이 보인다. 다른 프로젝트는 영향받지 않는다.
 
 ## 4. 프로젝트에 템플릿 넣기 (`setup\new-project.ps1`)
 
@@ -97,33 +108,33 @@ powershell -ExecutionPolicy Bypass -File setup\new-project.ps1 -Path C:\work\my-
 2. `docs\lead\project-checks.md`: 이 프로젝트의 테스트, 빌드, 타입 검사, 린트 명령. 총괄이 이 명령을 권한 질문 없이 실행하게 하려면 `.claude\settings.json`의 `permissions.allow`에 `Bash(<명령>:*)`을 추가한다.
 3. `opencode.json`의 `deny`: 워커가 실행하면 안 되는 명령이 더 있으면 추가한다. 예: 배포 명령, 운영 DB 접속 명령.
 
-## 5. 이 PC에서 바뀌는 것
+## 5. 전역 Orca 자산 정리
 
-키트와 Orca가 PC에 남기는 것 전부다. "범위"가 "PC 전체"인 항목은 이 키트를 쓰지 않는 다른 프로젝트에도 닿는다.
+키트의 정책은 Orca 스킬, 훅, 플러그인을 사용자 전역에 두지 않는 것이다. 만약 키트 사용 전에 다른 도구로 Orca 자산이 전역에 들어가 있었다면 다음 절차로 정리한다.
 
-| 바뀌는 곳 | 누가 | 범위 | 내용 |
-|---|---|---|---|
-| `%LOCALAPPDATA%\Programs\orca`, 바탕화면 바로가기 | Orca 설치 | PC 전체 | Orca 앱 |
-| `%APPDATA%\orca`, `%USERPROFILE%\.orca` | Orca | PC 전체 | Orca의 설정, 작업 기록, 훅 스크립트 |
-| 사용자 PATH | 설치 스크립트 | PC 전체 | Orca CLI 폴더 한 줄 |
-| `%USERPROFILE%\.claude\settings.json` | Orca (첫 실행 때) | PC 전체 | 상태 훅 13개와 `statusLine` 명령 |
-| `%USERPROFILE%\.claude\skills\orca-cli`, `orchestration` | 설치 스크립트 | PC 전체 | Orca 스킬 두 개. `%USERPROFILE%\.agents\skills`에도 같은 것이 생긴다 |
-| OpenCode 설정 폴더의 `plugins\orca-opencode-status.js`, `plugins\orca-opencode-status-tui\`, `tui.json`의 항목 하나 | Orca (OpenCode를 처음 띄울 때) | PC 전체 | 상태 플러그인 |
-| Orca 설정의 OpenCode 인수 `--auto` | 사람 | Orca가 띄우는 OpenCode | 3.1 |
-| OpenCode 설정 폴더 옆의 `opencode-backup-pre-orca-<시각>` | 설치 스크립트 | | 백업 |
-| `%USERPROFILE%\.claude\settings.json.pre-orca-pod-kit.bak` | 설치 스크립트 | | 백업 |
-| 프로젝트 폴더의 템플릿 파일 | 프로젝트 스크립트 | 그 프로젝트 | README의 표 |
+### 어디가 전역인가
 
-### PC 전체에 닿는 항목이 다른 프로젝트에서 하는 일
+- `~/.claude/skills/orca-cli/`, `~/.claude/skills/orchestration/`
+- `~/.claude/settings.json`의 `hooks.*` 항목 중 `command`가 `~/.orca/agent-hooks/*` 또는 `*/.orca/agent-hooks/*`를 가리키는 entry, 그리고 `statusLine.command`가 같은 경로를 가리키는 경우
+- `~/.config/opencode/plugins/orca-opencode-status.js`
+- `~/.orca/` 디렉터리 전체 (`agent-hooks/`, 그 외)
 
-키트를 만든 PC에서 Orca 밖의 Claude Code 세션 하나를 조사한 결과다.
+### 정리 방법
 
-- **상태 훅:** 도구 호출 전후, 프롬프트 제출, 세션 시작과 종료 등에 `%USERPROFILE%\.orca\agent-hooks\claude-hook.cmd`가 실행된다. Orca 터미널 밖에서는 `{}`만 출력하고 끝난다. 네트워크 전송이 없고 도구 실행을 막거나 바꾸지 않는다. 실행 기록 168건이 모두 종료 코드 0이었고, 소요 시간은 중간값 0.2초대, 최대 1.3초였다.
-- **`statusLine`:** 이 설정 자리를 Orca 명령이 차지한다. Orca 밖에서는 아무것도 출력하지 않는다. 직접 상태줄을 쓰려면 이 값을 덮어써야 한다.
-- **스킬:** 모든 프로젝트의 Claude Code 세션에 스킬 목록으로 올라오고 설명문이 컨텍스트에 들어간다. 본문은 호출될 때만 읽힌다.
-- **Orca 앱:** 실행 중이면 Claude Code와 OpenCode의 세션 기록과 사용량 정보를 읽어 화면에 보여 준다.
+setup-pc.ps1이나 doctor.ps1이 [실패]나 [주의]로 보고한 위치를 직접 지운다. Claude Code의 다른 도구(예: `flow-probe-claude-code`, `make-no-mistakes`)가 등록한 훅은 건드리지 않는다. 식별 방법은 위의 "어디가 전역인가" 절.
 
-Orca 터미널 안에서 실행한 Claude Code는 훅을 통해 도구 호출 내용과 상태를 같은 PC의 Orca 앱으로 보낸다(127.0.0.1). Orca의 상태 표시와 멈춤 감지가 이것으로 동작한다.
+### `~/.claude/settings.json`을 안전하게 편집하는 법
+
+1. 원본을 떠 둔다: `Copy-Item ~/.claude/settings.json ~/.claude/settings.json.before-orca-cleanup.bak`
+2. `~/.claude/settings.json`을 연다.
+3. `hooks` 객체의 각 이벤트 배열에서, `entry.hooks[].command`가 위 패턴을 만족하는 entry를 통째로 지운다. 결과 배열이 비면 그 이벤트 키를 지운다.
+4. `statusLine`이 위 패턴을 가리키면 `statusLine` 키를 통째로 지운다.
+5. `model`, `theme`, `tui`, `effortLevel`, `modelSettings` 등 다른 키는 그대로 둔다.
+6. 저장한 뒤 Claude Code를 다시 시작해 정상 동작을 본다. 다른 도구의 훅이 사라지면 7장의 "되돌리기"로 백업에서 복원한다.
+
+### 키트 동작 보장
+
+키트를 처음 깔 때 위 자원이 사용자 전역에 없는 것이 정상 상태다. setup-pc.ps1과 doctor.ps1은 이 상태를 검사하고, 자원이 남아 있으면 [실패]로 본다. 따라서 전역 자원을 정리한 뒤 setup-pc.ps1을 다시 실행해 0/7 실패를 확인한다.
 
 ## 6. 첫 실행 확인
 
@@ -140,15 +151,12 @@ Orca 터미널 안에서 실행한 Claude Code는 훅을 통해 도구 호출 �
 
 ## 7. 되돌리기
 
-아래 절차 중 Orca 훅 끄기는 Orca 문서에 있는 방법이고, 나머지는 파일을 지우는 일이다. 키트를 만든 PC에서 되돌리기를 끝까지 해 보지는 않았다.
-
 | 되돌릴 것 | 방법 |
 |---|---|
 | 프로젝트의 템플릿 | 넣은 파일을 지운다. 목록은 README의 표 |
-| 편집 가드와 수신 확인 훅 끄기 | `.claude\settings.json`에서 `hooks` 항목을 지운다. 하나만 끄려면 `PreToolUse`(편집 가드)나 `Stop`(수신 확인 훅)만 지운다. 한 세션만 끄려면 환경변수 `ORCA_LEAD_GUARD=off`로 Claude Code를 연다 |
+| 편집 가드와 수신 확인 훅 끄기 | 프로젝트 폴더의 `.claude\settings.json`에서 `hooks` 항목을 지운다. 하나만 끄려면 `PreToolUse`(편집 가드)나 `Stop`(수신 확인 훅)만 지운다. 한 세션만 끄려면 환경변수 `ORCA_LEAD_GUARD=off`로 Claude Code를 연다 |
 | OpenCode `--auto` | Orca 설정 → 에이전트 → OpenCode → 인수 칸을 비운다 |
-| Claude Code 전역 설정의 Orca 훅 | Orca 설정 → 에이전트 → "Agent 상태 훅"을 끈다. 또는 `orca agent hooks off`. Orca의 상태 표시가 함께 사라진다 |
-| Orca 스킬 | `%USERPROFILE%\.claude\skills`와 `%USERPROFILE%\.agents\skills`에서 `orca-cli`, `orchestration` 폴더를 지운다 |
-| OpenCode의 Orca 플러그인 | 위 훅 끄기로 Orca가 지운다고 문서에 있다. 남아 있으면 5장 표의 파일과 `tui.json`의 항목을 지우거나 백업에서 되돌린다 |
+| 그 프로젝트의 Orca 스킬 | 프로젝트의 Orca 터미널에서 `orca skills uninstall --skill orca-cli --skill orchestration --agent claude-code`. 다른 프로젝트는 영향받지 않는다 |
+| 사용자 전역의 Orca 자산 (정책 위반 상태) | 5장 절차로 정리 |
 | PATH | 사용자 환경 변수 Path에서 Orca 줄을 지운다 |
 | Orca | Windows 설정 → 앱에서 제거한다 |

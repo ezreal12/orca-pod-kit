@@ -14,7 +14,7 @@ Claude Code와 OpenCode가 이미 설치된 Windows PC에서 이 저장소를 �
 | 운영체제 | Windows 10 또는 11 |
 | Claude Code | 설치돼 있고 로그인돼 있어야 한다 |
 | OpenCode | 설치돼 있고 모델 설정이 끝나 있어야 한다 |
-| Node.js | 18 이상. 편집 가드와 Orca 스킬 설치에 쓴다 |
+| Node.js | 18 이상. 편집 가드에 쓴다 |
 | git | 설치돼 있어야 한다 |
 | Orca | 없어도 된다. 설치 스크립트가 받아서 설치할 수 있다 |
 
@@ -36,7 +36,10 @@ powershell -ExecutionPolicy Bypass -File setup\setup-pc.ps1 -InstallOrca
 # 3. 프로젝트에 템플릿을 넣는다 (프로젝트마다 한 번). 새 폴더도, 기존 프로젝트도 된다.
 powershell -ExecutionPolicy Bypass -File setup\new-project.ps1 -Path C:\work\my-app
 
-# 4. 점검
+# 4. 그 프로젝트의 Orca 터미널에서 Orca 스킬을 그 프로젝트 한정으로 설치한다.
+orca skills install --skill orca-cli --skill orchestration --agent claude-code
+
+# 5. 점검
 powershell -ExecutionPolicy Bypass -File setup\doctor.ps1 -Project C:\work\my-app
 ```
 
@@ -56,7 +59,7 @@ Orca의 설정은 스크립트로 바꿀 수 없어서 화면에서 한 번 해�
 
 | 위치 | 내용 |
 |---|---|
-| `setup/setup-pc.ps1` | PC 설정. 준비물 확인, Orca 설치, 백업, PATH, Orca 스킬 설치 |
+| `setup/setup-pc.ps1` | PC 설정. 준비물 확인, Orca 설치, 백업, PATH, Orca 자산 전역 설치 검사 (자동 설치 안 함) |
 | `setup/new-project.ps1` | 프로젝트에 템플릿을 넣고 Orca에 등록 |
 | `setup/doctor.ps1` | PC와 프로젝트 점검. 아무것도 바꾸지 않는다 |
 | `template/` | 프로젝트에 들어가는 파일. 아래 표 참고 |
@@ -89,7 +92,7 @@ Orca의 설정은 스크립트로 바꿀 수 없어서 화면에서 한 번 해�
 
 ## 알아 둘 점
 
-- **이 PC의 다른 프로젝트에도 닿는 변경이 있다.** Orca는 처음 실행될 때 Claude Code 전역 설정에 상태 훅을, OpenCode 설정 폴더에 상태 플러그인을 넣는다. 설치 스크립트는 Claude Code에 Orca 스킬 두 개를 전역으로 설치한다. Orca 밖에서는 아무 일도 하지 않지만 실행은 된다. 내용과 끄는 방법은 `docs/setup-guide.md` 5장에 있다.
+- **이 PC의 다른 프로젝트에는 닿지 않는다.** Orca 스킬, 훅, 플러그인은 사용자 전역(`~/.claude/skills`, `~/.claude/settings.json`, `~/.config/opencode/plugins`, `~/.orca`)이 아니라 **프로젝트마다 그 프로젝트 폴더 안**에만 둔다. setup-pc.ps1은 Orca 자산을 사용자 전역에 설치하지 않는다. 필요한 프로젝트의 Orca 터미널에서 `orca skills install ...`을 그 프로젝트 한정으로 실행하면 그 프로젝트의 Claude Code 세션에서만 스킬이 보인다. 끄는 방법은 `docs/setup-guide.md` 5장.
 - **`--auto`는 Orca가 띄우는 모든 OpenCode에 적용된다.** 명시적으로 거부되지 않은 권한이 묻지 않고 승인된다. 템플릿의 `opencode.json`이 위험한 명령을 거부해 두지만, 템플릿을 넣지 않은 프로젝트에서 Orca로 OpenCode를 띄우면 거부 규칙 없이 실행된다.
 - **편집 가드는 실수를 막는 장치이지 보안 장치가 아니다.** 편집 도구와 git 변경 명령을 막지만 셸 명령으로 파일을 쓰는 것까지 막지는 못한다.
 - **워커의 결과는 파일로 온다.** 워커는 결과와 증거를 `.orca-pod/reports/` 아래 파일에 쓰고, 완료 보고에는 세 문장 요약만 넣는다. 이 폴더는 `.gitignore`에 들어간다. "결과 전문을 완료 보고 본문에 담아라"는 지시는 Orca의 규격과 충돌하므로 총괄이 지시하기 전에 되묻는다.
@@ -148,7 +151,7 @@ claude mcp get cua-driver
 Claude Code 세션에서 `mcp__cua-driver__<도구>`로 호출한다. 기본 순서는 다음과 같다.
 
 1. `list_windows`로 대상 창의 `pid`와 `window_id`를 찾는다.
-2. `get_window_state`로 그 창의 요소 목록과 스크린샷을 받는다.
+2. `get_window_state(pid, window_id)`로 그 창의 요소 목록과 스크린샷을 받는다.
 3. 요소의 `element_token`을 `click`, `set_value`, `type_text`에 넘겨 조작한다. 요소가 목록에 없을 때만 좌표(`x`, `y`)를 쓴다.
 4. `get_window_state`를 다시 호출해 결과를 확인한다.
 

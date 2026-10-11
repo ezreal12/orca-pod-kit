@@ -2,6 +2,11 @@
 .SYNOPSIS
   이 PC와(선택) 프로젝트 하나가 Orca Pod Kit 환경으로 갖춰졌는지 점검한다. 아무것도 바꾸지 않는다.
 
+.DESCRIPTION
+  정책: Orca 스킬/훅/플러그인은 사용자 전역(~/.claude/skills, ~/.config/opencode/plugins,
+  ~/.orca/)에 두지 않는다. 프로젝트마다 그 프로젝트 폴더 안에만 둔다.
+  따라서 전역에 남아 있으면 [실패]로 보고한다.
+
 .PARAMETER Project
   함께 점검할 프로젝트 폴더. 생략하면 PC만 점검한다.
 
@@ -39,24 +44,37 @@ if (-not $orca) {
     else { Add-Result warn 'Orca 런타임' 'Orca 앱이 실행 중이 아니다. 워커를 쓰려면 Orca를 연다.' }
 }
 
+# Orca 자산이 사용자 전역에 남아 있으면 새 정책 위반이므로 [실패]로 본다.
 $skillsDir = Join-Path (Get-ClaudeHome) 'skills'
 foreach ($skill in @('orca-cli', 'orchestration')) {
-    if (Test-Path -LiteralPath (Join-Path $skillsDir "$skill\SKILL.md")) { Add-Result ok "Claude Code 스킬 $skill" '설치됨' }
-    else { Add-Result fail "Claude Code 스킬 $skill" '없음. setup\setup-pc.ps1 을 다시 실행한다.' }
+    if (Test-Path -LiteralPath (Join-Path $skillsDir "$skill\SKILL.md")) {
+        Add-Result fail "Claude Code 스킬 $skill (전역)" '사용자 전역에 설치돼 있다. 새 정책(프로젝트마다 설치)에 어긋난다. docs\setup-guide.md 의 "전역 Orca 자산 정리" 절을 참고한다.'
+    } else {
+        Add-Result ok "Claude Code 스킬 $skill (전역 미설치)" '새 정책에 부합한다.'
+    }
 }
 
 $claudeSettings = Join-Path (Get-ClaudeHome) 'settings.json'
-if ((Test-Path -LiteralPath $claudeSettings) -and ((Get-Content -LiteralPath $claudeSettings -Raw) -match 'agent-hooks')) {
-    Add-Result info 'Orca 상태 훅 (Claude Code 전역 설정)' 'Orca가 넣은 훅이 있다. 모든 프로젝트의 Claude Code에서 실행된다(docs\setup-guide.md 5장).'
+$claudeRaw = ''
+if (Test-Path -LiteralPath $claudeSettings) { $claudeRaw = Get-Content -LiteralPath $claudeSettings -Raw }
+if ($claudeRaw -match '\.orca[\\/]agent-hooks') {
+    Add-Result fail 'Orca 훅 (Claude Code 전역 settings)' '~/.orca/agent-hooks/ 를 가리키는 항목이 있다. 새 정책에 어긋난다. docs\setup-guide.md 의 "전역 Orca 자산 정리" 절을 참고한다.'
 } else {
-    Add-Result info 'Orca 상태 훅 (Claude Code 전역 설정)' '없음. Orca를 한 번 실행하면 들어간다. 없으면 Orca의 작업 상태 표시가 동작하지 않는다.'
+    Add-Result ok 'Orca 훅 (Claude Code 전역 settings)' '전역에 없다. 새 정책에 부합한다.'
 }
 
 $openCodeDir = Get-OpenCodeConfigDir
 if (Test-Path -LiteralPath (Join-Path $openCodeDir 'plugins\orca-opencode-status.js')) {
-    Add-Result info 'Orca 상태 플러그인 (OpenCode 설정 폴더)' 'Orca가 넣은 플러그인이 있다.'
+    Add-Result fail 'OpenCode Orca 상태 플러그인 (전역)' 'Orca가 OpenCode 설정 폴더에 넣은 플러그인이 있다. 새 정책에 어긋난다. docs\setup-guide.md 의 "전역 Orca 자산 정리" 절을 참고한다.'
 } else {
-    Add-Result info 'Orca 상태 플러그인 (OpenCode 설정 폴더)' '없음. Orca에서 OpenCode를 한 번 실행하면 들어간다.'
+    Add-Result ok 'OpenCode Orca 상태 플러그인 (전역 미설치)' '새 정책에 부합한다.'
+}
+
+$orcaDir = Join-Path $env:USERPROFILE '.orca'
+if (Test-Path -LiteralPath $orcaDir) {
+    Add-Result fail '~/.orca 디렉터리 (전역)' '사용자 전역에 남아 있다. 새 정책에 어긋난다. docs\setup-guide.md 의 "전역 Orca 자산 정리" 절을 참고한다.'
+} else {
+    Add-Result ok '~/.orca 디렉터리 (전역 미설치)' '새 정책에 부합한다.'
 }
 
 # Orca 설정은 Orca 내부 저장소에 있어 스크립트로 읽을 수 없다.

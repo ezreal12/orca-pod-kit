@@ -5,8 +5,12 @@
 .DESCRIPTION
   Claude Code와 OpenCode가 이미 설치된 Windows PC에서 실행한다.
   하는 일: 준비물 확인, Orca 확인(요청하면 설치), 기존 설정 백업, Orca CLI를 PATH에 추가,
-  Orca 실행, Claude Code용 Orca 스킬 설치, 사람이 직접 해야 하는 설정 안내.
+  Orca 실행, Orca 자산이 사용자 전역에 설치돼 있지 않은지 확인, 사람이 직접 해야 하는 설정 안내.
   관리자 권한은 필요 없다. 무엇이 바뀌는지는 docs/setup-guide.md의 "이 PC에서 바뀌는 것"에 있다.
+
+  정책: Orca 스킬/훅/플러그인은 사용자 전역(~/.claude/skills, ~/.config/opencode/plugins,
+  ~/.orca/)에 설치하지 않는다. 프로젝트마다 필요한 때에 그 프로젝트 한정으로 둔다.
+  이 스크립트는 Orca 자산이 전역에 들어 있지 않은지 검사만 한다.
 
 .PARAMETER InstallOrca
   Orca가 없으면 공식 릴리스에서 설치 파일을 받아 서명을 확인하고 설치한다. 없으면 설치 방법만 안내하고 멈춘다.
@@ -15,7 +19,7 @@
   Orca CLI 폴더를 사용자 PATH에 추가하지 않는다.
 
 .PARAMETER NoSkills
-  Claude Code에 Orca 스킬(orca-cli, orchestration)을 설치하지 않는다.
+  사용하지 않는다. 정책상 Orca 스킬은 자동 설치하지 않는다. 호환을 위해 남겨 둔다.
 
 .PARAMETER NoBackup
   OpenCode 설정 폴더와 Claude Code 전역 설정을 백업하지 않는다.
@@ -67,7 +71,8 @@ if ((Get-FailureCount) -gt 0) { Stop-Setup '준비물이 빠져 있다. 위 [실
 # ---------------------------------------------------------------- 2. 백업
 Write-Step '2/7 기존 설정 백업'
 # Orca는 처음 실행될 때 OpenCode 설정 폴더에 상태 플러그인을, Claude Code 전역 설정에 상태 훅을 넣는다.
-# 그 전에 원래 상태를 남겨 둔다.
+# 그 전에 원래 상태를 남겨 둔다. 이 키트는 사용자 전역에 Orca 자산을 두지 않는 정책이므로,
+# 백업은 Orca가 우리 키트와 무관하게 추가하는 훅을 나중에 제거할 때 쓸 수 있게 보존한다.
 $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
 $openCodeDir = Get-OpenCodeConfigDir
 $claudeSettings = Join-Path (Get-ClaudeHome) 'settings.json'
@@ -168,23 +173,44 @@ if (-not (Test-OrcaRuntimeReady $orca)) {
 if (Test-OrcaRuntimeReady $orca) { Add-Result ok 'Orca 런타임' 'ready' }
 else { Add-Result warn 'Orca 런타임' '응답이 없다. Orca 앱을 직접 열고 doctor.ps1로 다시 확인한다.' }
 
-# ---------------------------------------------------------------- 6. 스킬
-Write-Step '6/7 Claude Code에 Orca 스킬 설치'
+# ---------------------------------------------------------------- 6. Orca 자산 전역 설치 검사
+Write-Step '6/7 Claude Code Orca 자산 (전역 설치 안 함)'
 $skillsDir = Join-Path (Get-ClaudeHome) 'skills'
-$need = @('orca-cli', 'orchestration') | Where-Object { -not (Test-Path -LiteralPath (Join-Path $skillsDir "$_\SKILL.md")) }
-if ($NoSkills) {
-    Add-Result info 'Orca 스킬' '-NoSkills로 건너뜀'
-} elseif (-not $need) {
-    Add-Result ok 'Orca 스킬' 'orca-cli, orchestration이 이미 있다.'
+$installedGlobalSkills = @('orca-cli', 'orchestration') | Where-Object { Test-Path -LiteralPath (Join-Path $skillsDir "$_\SKILL.md") }
+if ($installedGlobalSkills) {
+    Add-Result warn 'Orca 스킬' ("전역에 남아 있음: {0}. 새 정책(프로젝트마다 설치)과 어긋난다. docs\setup-guide.md 의 '전역 Orca 자산 정리' 절을 참고한다." -f ($installedGlobalSkills -join ', '))
 } else {
-    Write-Info ("설치하는 중: {0} (npx로 내려받는다)" -f ($need -join ', '))
-    $skillArgs = @('skills', 'install')
-    foreach ($s in $need) { $skillArgs += @('--skill', $s) }
-    $skillArgs += @('--agent', 'claude-code')
-    & $orca @skillArgs 2>$null | Out-Null
-    $still = @('orca-cli', 'orchestration') | Where-Object { -not (Test-Path -LiteralPath (Join-Path $skillsDir "$_\SKILL.md")) }
-    if (-not $still) { Add-Result ok 'Orca 스킬' ("설치함: {0}" -f $skillsDir) }
-    else { Add-Result fail 'Orca 스킬' ("설치되지 않음: {0}. 직접 실행: orca skills install --skill orca-cli --skill orchestration --agent claude-code" -f ($still -join ', ')) }
+    Add-Result ok 'Orca 스킬 전역 미설치' '새 정책(프로젝트마다 설치)에 부합한다.'
+}
+Add-Result info 'Orca 스킬 설치 방법' 'orca skills install --skill orca-cli --skill orchestration --agent claude-code 를 Orca 터미널 안, 필요한 프로젝트의 터미널에서 그 프로젝트 한정으로 실행한다.'
+
+# OpenCode Orca 상태 플러그인
+$ocPlugin = Join-Path (Get-OpenCodeConfigDir) 'plugins\orca-opencode-status.js'
+if (Test-Path -LiteralPath $ocPlugin) {
+    Add-Result warn 'OpenCode Orca 상태 플러그인' '전역에 남아 있음. 새 정책과 어긋난다. docs\setup-guide.md 의 "전역 Orca 자산 정리" 절 참고.'
+} else {
+    Add-Result ok 'OpenCode Orca 상태 플러그인' '전역 미설치. 새 정책에 부합한다.'
+}
+
+# Claude Code 전역 settings.json의 Orca hook / statusLine
+$gs = Join-Path (Get-ClaudeHome) 'settings.json'
+if (Test-Path -LiteralPath $gs) {
+    $raw = Get-Content -LiteralPath $gs -Raw
+    if ($raw -match '\.orca[\\/]agent-hooks' -or $raw -match '\$\{?HOME\}?[/\\]\.orca') {
+        Add-Result warn 'Orca 훅 (Claude Code 전역 settings)' '전역에 남아 있음. 새 정책과 어긋난다. docs\setup-guide.md 의 "전역 Orca 자산 정리" 절 참고.'
+    } else {
+        Add-Result ok 'Orca 훅 (Claude Code 전역 settings)' '전역 미설치. 새 정책에 부합한다.'
+    }
+} else {
+    Add-Result info 'Orca 훅 (Claude Code 전역 settings)' 'settings.json이 없다.'
+}
+
+# ~/.orca 디렉터리
+$orcaDir = Join-Path $env:USERPROFILE '.orca'
+if (Test-Path -LiteralPath $orcaDir) {
+    Add-Result warn '~/.orca 디렉터리' '전역에 남아 있음. 새 정책과 어긋난다. docs\setup-guide.md 의 "전역 Orca 자산 정리" 절 참고.'
+} else {
+    Add-Result ok '~/.orca 디렉터리' '전역 미설치. 새 정책에 부합한다.'
 }
 
 # ---------------------------------------------------------------- 7. 직접 할 일
@@ -206,5 +232,5 @@ if ($fail -gt 0) {
     exit 1
 }
 Write-Host ("끝. 주의 {0}건." -f $warn) -ForegroundColor Green
-Write-Host '다음: 위 [필수] 설정을 하고, setup\new-project.ps1 -Path <프로젝트 폴더> 로 템플릿을 넣는다.'
+Write-Host ('다음: 위 [필수] 설정을 하고, setup\new-project.ps1 -Path <프로젝트 폴더> 로 템플릿을 넣는다. 그 프로젝트의 Orca 터미널에서 orca skills install --skill orca-cli --skill orchestration --agent claude-code 를 그 프로젝트 한정으로 실행한다.')
 exit 0
