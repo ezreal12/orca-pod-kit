@@ -39,7 +39,9 @@
 - **가드와 훅이 워커를 가리는 기준을 바꾸지 않는다.** 워커(OpenCode)인지는 훅 입력의 `hook_source`와 환경변수 `OPENCODE`로만 가린다. Orca가 모든 터미널에 넣는 `ORCA_`로 시작하는 변수를 기준으로 쓰지 않는다. 그렇게 했다가 Orca 안의 총괄에게 가드가 걸리지 않은 적이 있다.
 - **워커의 결과는 파일로 받는 구조를 유지한다.** 워커 규칙이나 명세 양식에 "결과를 완료 보고 본문에 담는다"는 길을 다시 만들지 않는다.
 - **Cua Driver를 템플릿에 넣지 않는다.** Cua Driver는 이 저장소에서 작업할 때 선택적으로 쓰는 도구이고 템플릿과 무관하다. `template/`, `setup/`, 그리고 템플릿의 설치와 운영을 다루는 문서(`docs/setup-guide.md`, `docs/how-it-works.md`, `docs/troubleshooting.md`, `docs/design-decisions.md`, `docs/verification-record.md`)에 적지 않는다. `README.md`의 "Cua Driver" 절과 `docs/cua-driver-guide.md`에만 적는다.
-- **Orca 스킬/훅/플러그인을 템플릿에 넣지 않는다.** `template/` 아래의 어떤 파일에도 Orca가 사용자 전역에 두는 스킬, 훅, 플러그인을 등록하는 코드를 넣지 않는다. Orca 자산은 프로젝트마다 그 프로젝트 폴더 안에서 `orca skills install ...`으로 그 프로젝트 한정으로 둔다. 끄는 방법은 `docs/setup-guide.md` 7장.
+42#SZ|- **Orca 스킬/훅/플러그인을 템플릿에 넣지 않는다.** `template/` 아래의 어떤 파일에도 Orca가 사용자 전역에 두는 스킬, 훅, 플러그인을 등록하는 코드를 넣지 않는다. Orca 자산은 프로젝트마다 그 프로젝트 폴더 안에서 `orca skills install ...`으로 그 프로젝트 한정으로 둔다. 끄는 방법은 `docs/setup-guide.md` 7장.
+#KB|- **키트가 PC에 두는 모든 자산은 사용자 전역이 아니라 그 프로젝트 한정으로 둔다.** 정책: 템플릿이 제공하는 스킬, 플러그인, 훅, 디렉터리는 이미 생성된 프로젝트에 필요할 때마다 그 프로젝트 한정으로 설치·적용한다. 사용자 전역(`%USERPROFILE%\.claude\skills`, `%USERPROFILE%\.config\opencode\plugins`, `%USERPROFILE%\.orca` 등)에 두지 않는다. 키트가 자동으로 추가하는 경로가 아니어야 한다. 누군가가 템플릿에 새 자산을 더하고 싶다면 그 자산도 이 규칙을 따라야 한다 — 즉 그 프로젝트의 Orca 터미널이나 그 프로젝트 폴더 안의 스크립트로 설치되도록 한다.
+#KB|- **파일을 추가하거나 빼면 세 곳을 맞춘다.** `setup/doctor.ps1`의 필수 파일 목록, `README.md`의 표, `docs/setup-guide.md`.
 - **파일을 추가하거나 빼면 세 곳을 맞춘다.** `setup/doctor.ps1`의 필수 파일 목록, `README.md`의 표, `docs/setup-guide.md`.
 
 ## 스크립트 규칙

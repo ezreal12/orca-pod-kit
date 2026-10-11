@@ -5,7 +5,10 @@ Orca Pod Kit을 새 PC에 설치하는 순서와, 그 과정에서 PC에 무엇�
 
 ## 정책: 프로젝트마다 설치
 
-Orca 스킬, 훅, 플러그인 같은 Orca 자산은 **사용자 전역(`~/.claude/skills`, `~/.claude/settings.json`, `~/.config/opencode/plugins`, `~/.orca`)** 이 아니라 **프로젝트마다 그 프로젝트 폴더 안에만** 둔다. setup-pc.ps1은 Orca 자산을 사용자 전역에 자동으로 추가하지 않는다. 필요한 프로젝트의 Orca 터미널에서 `orca skills install ...`을 그 프로젝트 한정으로 실행한다. 끄는 방법은 7장 "되돌리기".
+8#BH|Orca 스킬, 훅, 플러그인 같은 Orca 자산은 **사용자 전역(`~/.claude/skills`, `~/.claude/settings.json`, `~/.config/opencode/plugins`, `~/.orca`)** 이 아니라 **프로젝트마다 그 프로젝트 폴더 안에만** 둔다. setup-pc.ps1은 Orca 자산을 사용자 전역에 자동으로 추가하지 않는다. 필요한 프로젝트의 Orca 터미널에서 `orca skills install ...`을 그 프로젝트 한정으로 실행한다. 끄는 방법은 7장 "되돌리기".
+#JT|
+#BH|이 정책은 Orca 자산에만 한정되지 않는다. **키트가 템플릿을 통해 PC에 두는 모든 자산(스킬, 플러그인, 훅, 디렉터리)** 은 사용자 전역(`%USERPROFILE%\.claude\skills`, `%USERPROFILE%\.config\opencode\plugins`, `%USERPROFILE%\.orca`, `%USERPROFILE%\.agents\skills` 등)이 아니라 **이미 생성된 프로젝트에 필요할 때마다 그 프로젝트 한정으로 설치·적용**한다. 키트가 자동으로 추가하는 경로가 아니어야 한다. 누군가가 템플릿에 새 자산을 더하고 싶다면 그 자산도 이 규칙을 따라야 한다 — 즉 그 프로젝트의 Orca 터미널, 그 프로젝트 폴더 안의 스크립트, 또는 그 프로젝트 한정 패키지 매니저 호출로 설치되도록 한다.
+#JT|
 
 ## 1. 준비물 확인
 
