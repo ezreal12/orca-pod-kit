@@ -2,3 +2,5 @@ node_modules/
 conversation-backup-*.md
 .omo/
 .claude/settings.local.json
+runs/
+undefined/

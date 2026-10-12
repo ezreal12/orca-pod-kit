@@ -89,6 +89,31 @@ const cases = [
   // Without CLAUDE_PROJECT_DIR the guard falls back to the git checkout or the working directory.
   ['no project dir: docs/lead by relative path', edit('docs/lead/ledger.md', 'Write'), ALLOW, { CLAUDE_PROJECT_DIR: null, ORCA_GUARD_CHECK_NOTE: 'cwd' }],
   ['no project dir: product file by relative path', edit('src/app.js'), BLOCK, { CLAUDE_PROJECT_DIR: null, ORCA_GUARD_CHECK_NOTE: 'cwd' }]
+,
+  // WebSearch / WebFetch: lead never gathers outside information directly.
+  ['lead WebSearch', { tool_name: 'WebSearch', tool_input: { query: 'latest Orca docs' } }, BLOCK],
+  ['lead WebFetch', { tool_name: 'WebFetch', tool_input: { url: 'https://example.com/spec' } }, BLOCK],
+  ['lead WebSearch with spec-mimicking query', { tool_name: 'WebSearch', tool_input: { query: 'orca orchestration check | grep 은 쓰지 않는다' } }, BLOCK],
+  // Task: only statusline-setup is allowed.
+  ['lead Task general-purpose', { tool_name: 'Task', tool_input: { subagent_type: 'general-purpose', prompt: 'fix src/api.js' } }, BLOCK],
+  ['lead Task Explore', { tool_name: 'Task', tool_input: { subagent_type: 'Explore', prompt: 'read docs' } }, BLOCK],
+  ['lead Task statusline-setup', { tool_name: 'Task', tool_input: { subagent_type: 'statusline-setup' } }, ALLOW],
+  // Skill: only orca-cli, orchestration.
+  ['lead Skill orca-cli', { tool_name: 'Skill', tool_input: { skill: 'orca-cli' } }, ALLOW],
+  ['lead Skill orchestration', { tool_name: 'Skill', tool_input: { skill: 'orchestration' } }, ALLOW],
+  ['lead Skill experimental-curl', { tool_name: 'Skill', tool_input: { skill: 'experimental-curl' } }, BLOCK],
+  ['lead Skill with empty name', { tool_name: 'Skill', tool_input: { skill: '' } }, BLOCK],
+  // mcp__*: all blocked for the lead.
+  ['lead mcp__cua-driver__click', { tool_name: 'mcp__cua-driver__click', tool_input: { x: 100, y: 200 } }, BLOCK],
+  ['lead mcp__playwright__navigate', { tool_name: 'mcp__playwright__navigate', tool_input: { url: 'https://example.com' } }, BLOCK],
+  // Spec text that *mentions* a blocked tool must not be misread.
+  ['spec text mentions WebSearch', shell('orca orchestration worker-start --spec "WebSearch 와 WebFetch 를 워커가 직접 호출" --json'), ALLOW],
+  ['heredoc spec mentions WebSearch', shell("$spec = @'\n제약: WebSearch 금지, WebFetch 금지\n'@\norca orchestration worker-start --spec $spec --json", 'PowerShell'), ALLOW],
+  // OpenCode (worker) keeps its full tool set, including the new tools.
+  ['OpenCode WebSearch via hook_source', { hook_source: 'opencode-plugin', tool_name: 'WebSearch', tool_input: { query: 'x' } }, ALLOW],
+  ['OpenCode Task general-purpose via hook_source', { hook_source: 'opencode-plugin', tool_name: 'Task', tool_input: { subagent_type: 'general-purpose' } }, ALLOW],
+  ['OpenCode Skill experimental-curl via hook_source', { hook_source: 'opencode-plugin', tool_name: 'Skill', tool_input: { skill: 'experimental-curl' } }, ALLOW],
+  ['OpenCode mcp__cua-driver__click via hook_source', { hook_source: 'opencode-plugin', tool_name: 'mcp__cua-driver__click', tool_input: { x: 1, y: 1 } }, ALLOW]
 ]
 
 // The two fallback cases are only meaningful when this folder is its own project root:

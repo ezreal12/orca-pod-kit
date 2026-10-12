@@ -89,7 +89,50 @@ if (tool === 'Bash' || tool === 'PowerShell') {
 }
 
 const target = args.file_path || args.notebook_path
-if (!target) process.exit(0)
+// WebSearch / WebFetch: the lead never gathers outside information directly. If a worker needs
+// it, the spec should name the URL or query and let the worker fetch it. That keeps the audit
+// trail inside the report file, not the lead's context.
+if (tool === 'WebSearch' || tool === 'WebFetch') {
+  const url = String(args.url || args.query || '').slice(0, 200)
+  block(
+    '정보 가드: 총괄은 WebSearch / WebFetch 를 직접 호출하지 않습니다. 필요한 외부 자료는 작업 명세에 URL 이나 검색어를 적어 OpenCode 워커가 가져오게 하세요. (대상: ' + url + ')'
+  )
+}
+
+// Task: only the system subagent for the status line is allowed. Any other subagent could be
+// asked to edit product code, which the lead must delegate through Orca instead.
+if (tool === 'Task') {
+  const subType = String(args.subagent_type || args.subagentType || '').trim()
+  if (subType !== 'statusline-setup') {
+    block(
+      '수행 가드: 총괄은 Task 로 서브에이전트를 호출하지 않습니다. 모든 작업은 Orca orchestration 으로 OpenCode 워커에 지시하세요. (대상 subagent_type: ' + subType + ')'
+    )
+  }
+  process.exit(0)
+}
+
+// Skill: only the bundled Orca skills are allowed (orca-cli, orchestration). Anything else,
+// including experimental-* and any MCP skill, has to come from a worker.
+if (tool === 'Skill') {
+  const name = String(args.skill || args.name || '').trim()
+  const allowed = name === 'orca-cli' || name === 'orchestration'
+  if (!allowed) {
+    block(
+      '수행 가드: 총괄은 Skill 의 화이트리스트(orca-cli, orchestration) 외에는 호출하지 않습니다. (대상: ' + name + ')'
+    )
+  }
+  process.exit(0)
+}
+
+// mcp__*: the lead never calls an MCP tool directly. The Cua Driver guide is for the operator
+// and the worker, not for the lead. Use --json output of orca commands and read whole, or hand
+// the task to a worker.
+if (tool.startsWith('mcp__')) {
+  block('수행 가드: 총괄은 MCP 도구(' + tool + ')를 직접 호출하지 않습니다.')
+}
+
+
+
 
 const absolute = isAbsolute(target) ? resolve(target) : resolve(cwd, target)
 
