@@ -182,7 +182,7 @@ if ($installedGlobalSkills) {
 } else {
     Add-Result ok 'Orca 스킬 전역 미설치' '새 정책(프로젝트마다 설치)에 부합한다.'
 }
-Add-Result info 'Orca 스킬 설치 방법' 'orca skills install --skill orca-cli --skill orchestration --agent claude-code 를 Orca 터미널 안, 필요한 프로젝트의 터미널에서 그 프로젝트 한정으로 실행한다.'
+Add-Result info 'Orca 스킬 설치 방법' 'orca skills install --skill orca-cli --skill orchestration --agent claude-code --local 를 Orca 터미널 안, 필요한 프로젝트의 터미널에서 실행한다. --local을 빼면 전역 설치가 된다.'
 
 # OpenCode Orca 상태 플러그인
 $ocPlugin = Join-Path (Get-OpenCodeConfigDir) 'plugins\orca-opencode-status.js'
@@ -232,5 +232,5 @@ if ($fail -gt 0) {
     exit 1
 }
 Write-Host ("끝. 주의 {0}건." -f $warn) -ForegroundColor Green
-Write-Host ('다음: 위 [필수] 설정을 하고, setup\new-project.ps1 -Path <프로젝트 폴더> 로 템플릿을 넣는다. 그 프로젝트의 Orca 터미널에서 orca skills install --skill orca-cli --skill orchestration --agent claude-code 를 그 프로젝트 한정으로 실행한다.')
+Write-Host ('다음: 위 [필수] 설정을 하고, setup\new-project.ps1 -Path <프로젝트 폴더> 로 템플릿을 넣는다. 그 프로젝트의 Orca 터미널에서 orca skills install --skill orca-cli --skill orchestration --agent claude-code --local 를 실행한다. --local이 프로젝트 한정 설치다.')
 exit 0
