@@ -33,6 +33,8 @@ if (input.hook_source === 'opencode-plugin' || process.env.OPENCODE) allow()
 const handle = process.env.ORCA_TERMINAL_HANDLE
 if (!handle) allow()
 
+// The same order Orca uses for its own CLI: ORCA_CLI_COMMAND first, then the platform name.
+// On Linux the bare `orca` is the GNOME screen reader, so it is never a candidate there.
 function orcaCandidates() {
   const list = []
   if (process.env.ORCA_CLI_COMMAND) list.push(process.env.ORCA_CLI_COMMAND)
@@ -41,11 +43,16 @@ function orcaCandidates() {
     if (process.env.LOCALAPPDATA) {
       list.push(join(process.env.LOCALAPPDATA, 'Programs', 'orca', 'resources', 'bin', 'orca.exe'))
     }
+  } else if (process.platform === 'linux') {
+    list.push('orca-ide')
   } else {
     list.push('orca')
   }
   return list
 }
+
+// The CLI name that actually answered, so the reason below names the same command.
+let answeringCli = null
 
 // Read-only: --peek returns unread messages without marking them read.
 function peek() {
@@ -58,7 +65,10 @@ function peek() {
     if (result.error || result.status !== 0 || !result.stdout) continue
     try {
       const parsed = JSON.parse(result.stdout.slice(result.stdout.indexOf('{')))
-      if (parsed && parsed.ok && parsed.result) return parsed.result
+      if (parsed && parsed.ok && parsed.result) {
+        answeringCli = cli
+        return parsed.result
+      }
     } catch {
       // try the next candidate
     }
@@ -100,7 +110,7 @@ const lines = pending.map((m) => `- ${m.id} (${m.type}) ${String(m.subject || ''
 const reason = [
   `수신 확인: 읽지 않은 워커 메시지가 ${pending.length}건 있습니다.`,
   ...lines,
-  '지금 `orca orchestration check --json`으로 전체를 읽고, 내용을 반영해 판단을 다시 한 뒤에 보고를 마치세요. 출력을 걸러 읽지 않습니다.',
+  `지금 \`${answeringCli || orcaCandidates()[0]} orchestration check --json\`으로 전체를 읽고, 내용을 반영해 판단을 다시 한 뒤에 보고를 마치세요. 출력을 걸러 읽지 않습니다.`,
   '완료 보고에 결과 파일 경로가 있으면 그 파일을 읽습니다.'
 ].join('\n')
 

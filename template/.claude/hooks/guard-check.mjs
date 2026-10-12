@@ -80,6 +80,10 @@ const cases = [
   ['inbox check piped into Select-String', shell('orca orchestration check --json | Select-String acknowledged', 'PowerShell'), BLOCK],
   ['inbox check with a fallback command', shell('orca orchestration check --json || echo failed'), ALLOW],
   ['other orca output piped', shell('orca orchestration worker-list --json | head -c 4000'), ALLOW],
+  // Linux names the CLI orca-ide; the inbox filter must catch that name too.
+  ['inbox check piped into head (orca-ide)', shell('orca-ide orchestration check --wait --json | head -c 8000'), BLOCK],
+  ['inbox check read whole (orca-ide)', shell('orca-ide orchestration check --wait --json 2>/dev/null'), ALLOW],
+  ['orca-ide worker-start', shell('orca-ide orchestration worker-start --agent opencode --json'), ALLOW],
   [
     'spec text that mentions a piped check',
     shell('orca orchestration worker-start --spec "orca orchestration check | grep 은 쓰지 않는다" --json'),
