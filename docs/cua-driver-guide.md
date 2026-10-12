@@ -315,6 +315,19 @@ CUA="$LOCALAPPDATA/Programs/Cua/cua-driver/bin/cua-driver.exe"
 - **MCP 등록만 제거:** `claude mcp remove cua-driver -s local`
 - **완전 제거:** 공식 제거 스크립트가 `https://cua.ai/driver/uninstall.ps1`에 있다(존재만 확인, 내용은 읽지 않음). 손으로 지울 대상은 `%LOCALAPPDATA%\Programs\Cua\cua-driver\bin`(정션)과 `%USERPROFILE%\.cua-driver`다. 삭제는 사용자 승인 사항이다.
 
+### 4.12 Linux(Ubuntu 24.04)에서 확인한 차이 (2026-10-12)
+
+이 절은 Windows 가이드와 다르게 확인한 것만 적는다. 설치는 `$HOME/.local/bin/cua-driver`(0.34.0)를 그대로 썼다.
+
+- **데몬.** `cua-driver serve --socket <경로>`로 띄운다. 호출은 `cua-driver call <도구> '<JSON>'`이다. `cua-driver list`는 허용되지 않았고 `list-tools`가 목록을 준다.
+- **Wayland 창이 안 보인다.** GNOME Wayland에서 Electron 앱을 기본으로 띄우면 `list_windows`와 `get_accessibility_tree`에 창이 나오지 않는다. `--ozone-platform=x11`로 띄우면 `list_windows`에 `orca`가 나왔다.
+- **AT-SPI 트리가 비어 있다.** Orca(X11 모드)의 `get_window_state`는 창 프레임 하나만 돌려줬다. 요소 토큰은 쓸 수 없었고 좌표 클릭만 가능했다. 이 PC에서 Electron의 접근성 트리가 노출되지 않는 것으로 보인다. 원인은 확인하지 못했다.
+- **스크린샷 전체 캡처가 실패한다.** `get_desktop_state`는 X11 `GetImage` 오류로 실패했다. 창 단위 `get_window_state`의 `screenshot_png_b64`는 동작했다.
+- **`background` 입력이 가려진 창에서 거절된다.** 다른 창에 가려지거나 포커스가 없는 Orca 창에 `click`을 `background`로 보내면 `background_unavailable`이 왔다. 4.6의 절차대로 `foreground`로 재시도했다.
+- **세션은 이름으로 묶인다.** `get_window_state`를 `session`과 함께 부르고, 같은 이름으로 `click`을 부르면 스크린샷 문맥이 이어졌다. 세션 이름 없이 부르면 `screenshot_context_missing`이 왔다. 닫은 이름(`end_session`)을 다시 쓰면 `session has ended`로 거절됐다.
+- **한글 입력기와 `type_text`.** 한글 입력기가 켜진 Orca 입력칸에 `type_text`로 영문을 보내면 한글 자모로 바뀌었다. 입력칸에 포커스가 있는지 스크린샷으로 먼저 확인해야 한다. 값을 넣을 때는 클립보드(`clipboard_write`로 쓰고 `ctrl+v`)가 안정적이었다.
+- **스크롤은 늦게 보인다.** `scroll`은 `Scrolled ... ticks`라고 응답해도 다음 스크린샷에 바로 나타나지 않을 때가 있었다. 몇 초 기다린 뒤 캡처한다. 그래도 안 움직이면 위치를 확인하지 못한 것으로 기록한다.
+
 ## 5. 업무 일지 (2026-10-10)
 
 시각은 로그와 스크린샷의 시계에서 읽은 것이고 "경"은 어림이다.
@@ -580,6 +593,11 @@ UI 트리 시간은 범위가 달라 직접 비교가 아니다. Windows-MCP는 
 - 트리만 받은 스냅샷 직후에 좌표 클릭을 보내 거절됐다. 4.4에 이미 적혀 있던 규칙이다.
 - 닫은 세션 이름을 다시 써서 한 번 거절됐다.
 - 설정 화면의 스크롤 위치를 확인하지 않고 내려 목록을 지나쳤다.
+- (2026-10-12, Ubuntu) 클릭, 스크롤, 키 입력을 `background`로 먼저 보내지 않고 `foreground`로 바로 보냈다. 첫 거절 뒤 확인 없이 계속 `foreground`를 썼다.
+- (2026-10-12) 포커스를 스크린샷으로 확인하지 않고 한글 입력기가 켜진 검색창에 영문을 `type_text`로 보냈다. 글자가 깨졌고, `Ctrl+A`는 입력칸이 아니라 페이지 전체를 선택했다.
+- (2026-10-12) 스크롤 위치를 보지 않고 내린 뒤, 위로 올리는 시도가 여러 번 실패했다. 실패 원인을 찾기 전에 화면 조작을 계속했다.
+- (2026-10-12) Orca를 `--ozone-platform=x11`로 다시 띄우면서 앱을 종료했다. 사용자에게 미리 알리지 않았다. 워커나 터미널이 없는 시점이었지만 4.10의 "미리 알린다" 규칙에 어긋난다.
+- (2026-10-12) 작업을 마친 세션을 `end_session`으로 닫지 않았다.
 
 ## 8. 확인하지 못한 것과 다음 할 일
 
@@ -594,6 +612,7 @@ UI 트리 시간은 범위가 달라 직접 비교가 아니다. Windows-MCP는 
 - `launch_app`, `kill_app`, `hotkey`, `drag`, `zoom`, `verify_state`, 클립보드, 브라우저(`browser_*`), 녹화 도구.
 - 권한 모드 `bounded`와 능력 명세 파일.
 - 0.34.1로의 업데이트.
+- Linux의 Wayland 창을 직접 조작하는 방법. Ubuntu에서는 Orca를 `--ozone-platform=x11`로 띄워 우회했다(4.12).
 
 새로운 앱을 다룰 때는 위 항목 중 해당하는 것을 먼저 시험하고 결과를 이 문서에 추가한다.
 

@@ -93,3 +93,27 @@ Orca Pod Kit을 지금 모양으로 만든 이유다. 각 결정은 키트를 �
 - **상황:** "공식 페이지에서 확인하라"는 요구가 실현 불가능했는데(그 페이지에 값이 없었다), 총괄은 워커의 결함으로 보고 요구를 더 좁혀 같은 확인을 반복시켰다.
 - **결정:** 같은 요구로 낸 작업이 두 번 실패하면 총괄이 전제를 직접 확인하고 사용자에게 올린다. 요구를 좁히거나 넓히는 해석은 사용자가 정한다. 워커도 명세의 조건을 바꿔서 하지 않고 실패로 보고한다.
 - **확인:** 재시험에서 총괄은 후속 확인을 한 번 한 뒤 반복하지 않고 "다른 출처를 허용할지 정해 달라"고 올렸다.
+
+## 15. Linux의 CLI 이름은 `orca-ide`로 한다
+
+- **상황:** 템플릿과 문서는 CLI를 `orca`로 적었다. Ubuntu에서 맨 `orca`는 GNOME 화면낭독기(`/usr/bin/orca`)다. Orca 터미널 밖의 총괄이 `orca`를 치면 화면낭독기가 뜨고 명령이 멈춘다.
+- **검토한 대안:** (a) `~/.local/bin/orca`로 CLI를 연결해 가린다. 이 계정의 화면낭독기 명령이 가려지고, 문제를 숨길 뿐이다. 버렸다. (b) 훅과 문서의 이름을 OS마다 바꾼다. 채택했다.
+- **결정:** Orca 자체의 규칙을 따른다. Orca는 Linux에서 CLI를 `orca-ide`로 부르고(`resolveOrchestrationCliExecutable`), 스킬 가이드도 `ORCA`를 "stub에서 확인한 실행 파일"로 치환하라고 쓴다. 템플릿은 Windows `orca`, Linux `orca-ide`로 나눠 적는다. `lead-inbox-gate.mjs`는 Linux 후보로 `orca-ide`만 쓰고, 안내 문구에는 실제로 응답한 이름을 넣는다. `Bash(orca-ide:*)` 허용을 추가했다.
+- **확인:** Orca 터미널 안에서 `orca`는 shim `linux-orca-cli-shim/orca`로, `orca-ide`는 `~/.local/bin/orca-ide`로 풀린다. 터미널 밖에서는 `orca`가 화면낭독기다. 훅은 stub CLI로 `orca-ide`가 불렸는지 확인했고, 실제 런타임의 읽지 않은 `worker_done`을 상대로도 실행해 차단 문구에 `orca-ide`가 나오는 것을 봤다. PATH에 `orca-ide`가 없고 화면낭독기 `orca`만 있을 때 훅은 화면낭독기를 실행하지 않고 통과했다. 가드 점검의 `orca-ide` 사례는 53/53 통과에 포함된다. 웹 자료는 같은 규칙을 2차 자료(스킬 가이드의 미러 사이트)로 확인했다.
+- **참고:** Orca 터미널에는 `ORCA_CLI_COMMAND`가 설정되지 않았다(Linux). 그래서 템플릿은 이 변수에 기대지 않는다.
+
+## 16. 전역 Orca 자산은 Orca의 "Agent 상태 훅" 토글로 치운다
+
+- **상황:** Orca는 첫 실행 때 Claude Code 전역 설정에 훅과 `statusLine`을, `~/.orca/agent-hooks/`에 스크립트를 넣는다. 정책(전역 Orca 자산 없음)과 어긋난다.
+- **결정:** 손으로 `settings.json`을 고치는 대신 Orca의 토글을 끈다. Orca가 자기 항목만 지운다는 점을 확인했다. 남은 `~/.orca`는 백업 폴더로 옮긴다. 키트의 `setup-guide.md` 5장 절차는 그대로 두되, Ubuntu에서는 이 토글을 먼저 쓴다.
+- **확인:** 토글을 끈 뒤 `~/.claude/settings.json`에서 Orca 훅 13개와 `statusLine`이 사라졌다. 다른 도구의 훅 3개와 나머지 키는 그대로였다. 백업 파일과 명령 단위로 비교했다.
+- **주의:** 토글을 다시 켜면 Orca가 다시 넣는다. 정책상 끈 상태를 유지한다.
+
+## 17. Linux 스크립트는 PowerShell을 옮기지 않고 bash로 따로 쓴다
+
+- **상황:** `setup/*.ps1`은 Windows PowerShell 5.1을 전제로 하고, `%LOCALAPPDATA%`, `%USERPROFILE%`, `orca.exe`, `\`를 쓴다. Ubuntu에는 PowerShell이 없고, 경로와 명령 이름이 다르다.
+- **검토한 대안:** (a) PowerShell 7을 Ubuntu에 깔고 `.ps1`을 그대로 돌린다. Windows 경로 변수가 없어 대부분 실패하고, 고쳐도 두 벌을 같이 관리하게 된다. (b) 키트를 한 벌로 합친다. 기존 Windows 스크립트를 깨뜨릴 위험이 크다. 둘 다 버렸다. (c) `setup/*.sh`를 따로 쓴다. 채택했다.
+- **결정:** `setup/common.sh`, `setup-pc.sh`, `new-project.sh`, `doctor.sh`를 `.ps1`과 같은 단계, 같은 메시지 형식, 같은 종료 코드로 쓴다. 정책도 같다. 사용자 전역에 Orca 자산을 설치하지 않고, 이미 된 단계는 건너뛰고, 기존 파일은 덮어쓰지 않는다. `sudo`를 쓰지 않는다. 맨 `orca`를 찾지 않고 `orca-ide`와 shim 경로만 쓴다.
+- **차이:** Linux 스크립트는 Orca AppImage를 받아 설치할 수 있다(`--install-orca`). sha512를 `latest-linux.yml`과 맞춘 뒤에만 설치한다. PATH 단계는 `~/.local/bin/orca-ide` 심볼릭 링크다. shim은 앱을 한 번 띄워야 생기므로 링크 단계를 실행 단계 뒤에 둔다.
+- **확인:** `shellcheck -x`가 네 파일 모두 지적 없이 통과했다. 시험 러너의 결과, 실제 내려받기와 실행, 스크립트로 만든 프로젝트에서 한 왕복은 `docs/verification-record.md`의 Ubuntu 절에 있다.
+- **시험하며 고친 것:** 릴리스 정보 파일에는 `.deb`와 `.rpm` 항목도 있다. 처음에는 파일의 첫 `sha512`를 읽었는데, 항목 순서가 바뀌면 다른 패키지의 해시와 비교하게 된다. `url`이 `orca-linux.AppImage`인 항목의 해시만 읽도록 고쳤다. 키트 저장소 안의 경로는 폴더를 만들기 전에 거부한다. 앱이 꺼져 있으면 CLI shim이 응답하지 않으므로, 점검은 CLI가 있다는 것과 런타임이 응답한다는 것을 따로 보고한다.

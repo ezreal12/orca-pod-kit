@@ -68,8 +68,10 @@ Orca 설치 파일은 서명 상태가 유효하고 서명자가 SignPath Founda
 키트는 Orca 스킬을 자동으로 설치하지 않는다 (정책). 그 프로젝트의 Orca 터미널에서 한 번 실행한다.
 
 ```powershell
-orca skills install --skill orca-cli --skill orchestration --agent claude-code
+orca skills install --skill orca-cli --skill orchestration --agent claude-code --local
 ```
+
+**`--local`을 반드시 붙인다.** Orca CLI의 기본값은 전역 설치(`npx skills add ... --global`)다. `--local`을 빼면 `~/.claude/skills`에 들어가 정책을 어긴다. `--local`은 현재 폴더의 `.claude/skills/`에 넣는다. `--dry-run`을 붙이면 실행할 명령만 보여 준다.
 
 이 명령을 그 프로젝트 폴더의 터미널에서 실행하면 그 프로젝트의 Claude Code 세션에서만 두 스킬이 보인다. 다른 프로젝트는 영향받지 않는다.
 
@@ -163,3 +165,57 @@ setup-pc.ps1이나 doctor.ps1이 [실패]나 [주의]로 보고한 위치를 직
 | 사용자 전역의 Orca 자산 (정책 위반 상태) | 5장 절차로 정리 |
 | PATH | 사용자 환경 변수 Path에서 Orca 줄을 지운다 |
 | Orca | Windows 설정 → 앱에서 제거한다 |
+
+## 8. Ubuntu에서 설치 (`setup/*.sh`)
+
+Ubuntu(Linux)에서는 `setup/*.sh`를 쓴다. Windows용 `setup/*.ps1`과 같은 단계, 같은 정책을 따른다. 스크립트는 2026-10-12, Ubuntu 24.04에서 실행해 확인했다(`docs/verification-record.md`의 Ubuntu 절).
+
+준비물: `git`, Node.js 18 이상, `npx`, `jq`, `curl`, `claude`, `opencode`. 관리자 권한은 필요 없다. `jq`가 없으면 `sudo apt install jq`로 설치한다.
+
+### 8.1 한 번에 설치
+
+```bash
+setup/setup-pc.sh --install-orca          # PC마다 한 번. Orca가 없으면 공식 AppImage를 받아 설치한다
+setup/new-project.sh -p ~/work/my-app      # 프로젝트마다 한 번
+cd ~/work/my-app && orca-ide skills install --skill orca-cli --skill orchestration --agent claude-code --local
+setup/doctor.sh -p ~/work/my-app           # 점검. 아무것도 바꾸지 않는다
+```
+
+`setup/setup-pc.sh`는 다시 실행해도 안전하다. 이미 된 단계는 건너뛴다. 옵션은 `-h`로 본다. Orca가 꺼져 있으면 띄우고 런타임이 응답할 때까지 최대 90초 기다린다. Orca를 끄면 `orca-ide` 명령은 "Orca CLI is unavailable"로 끝나므로, 워커를 쓰려면 Orca를 켜 둔다.
+
+| 스크립트 | 하는 일 |
+|---|---|
+| `setup/setup-pc.sh` | 준비물 확인, Orca 확인(`--install-orca`면 설치), 기존 설정 백업, Orca 실행, `orca-ide` 연결(`~/.local/bin`), 전역 Orca 자산 검사(보고만 함), 직접 할 설정 안내 |
+| `setup/new-project.sh -p <폴더>` | 템플릿 복사(기존 파일은 덮어쓰지 않음), `.gitignore`, git 저장소와 첫 커밋(빈 저장소일 때만), 가드 자체 점검, Orca 등록 |
+| `setup/doctor.sh [-p <폴더>]` | PC와 프로젝트 점검. 실패가 있으면 종료 코드 1 |
+
+### 8.2 스크립트가 하는 일을 손으로 하는 방법
+
+스크립트를 쓸 수 없을 때 같은 결과를 얻는 절차다.
+
+1. **Orca 설치.** 공식 AppImage를 `~/Applications/Orca.AppImage`로 받는다. 같은 릴리스의 `latest-linux.yml`에 적힌 sha512와 비교해 맞을 때만 쓴다. `apt`로 깔리는 `orca` 패키지는 GNOME 화면낭독기이므로 Orca와 무관하다.
+2. **Orca 실행.** `setsid nohup ~/Applications/Orca.AppImage >/dev/null 2>&1 &`. 앱이 켜지면 `~/.config/orca/linux-orca-cli-shim/orca`(CLI shim)이 생긴다.
+3. **`orca-ide` 연결.** `ln -sfn ~/.config/orca/linux-orca-cli-shim/orca ~/.local/bin/orca-ide`. Windows의 PATH 단계에 해당한다. Linux에서 CLI 이름은 `orca-ide`다. 맨 `orca`는 Orca 터미널 밖에서 화면낭독기를 띄우므로 쓰지 않는다. 이유는 `docs/design-decisions.md` 15번이다.
+4. **템플릿.** `cp -an template/. <폴더>/`(기존 파일 보존), `.gitignore`에 `.omo/`, `.orca-pod/`, `.claude/settings.local.json` 추가, `git init -b main`, 첫 커밋, `node .claude/hooks/guard-check.mjs`, `orca-ide repo add --path <폴더>`.
+5. **화면에서 할 설정**(스크립트로 바꿀 수 없다). 아래 8.3 참고.
+
+### 8.3 화면에서 하는 설정
+
+1. **OpenCode `--auto`(필수).** 설정 → 에이전트 → 설치됨 → OpenCode 행을 펼쳐 인수에 `--auto`를 넣는다. 행 아래 실행 명령이 `opencode --auto`로 바뀌어야 한다. 한글 입력기가 켜져 있으면 영문이 깨지므로 클립보드로 붙여 넣는다.
+2. **Agent 상태 훅 끄기(필수).** 설정 → 에이전트 → "Agent 상태 훅"을 끈다. Orca는 첫 실행 때 `~/.claude/settings.json`에 훅 13개와 `statusLine`을 넣고 `~/.orca/agent-hooks/`를 만든다. 토글을 끄면 Orca가 자기 항목을 지운다. 다른 도구의 훅은 건드리지 않는다. 끈 뒤 `setup/setup-pc.sh`가 전역 자산이 없다고 보고하면 된다. 남은 `~/.orca`는 백업 폴더로 옮긴다.
+3. **Yolo 모드(확인).** 온보딩 기본값은 켜짐이다. 에이전트가 권한을 묻지 않고 실행한다. 끌지는 사용자가 정한다.
+
+### 8.4 총괄 세션 열기
+
+Orca에서 프로젝트의 터미널을 열고 `claude --dangerously-skip-permissions`를 실행한다(Orca가 Claude에 기본으로 붙이는 옵션과 같다). 처음 열면 폴더 신뢰 메뉴가 뜬다. 기본 선택은 "No, exit"이므로 아래 화살표로 "Yes, I trust this folder"를 고르고 Enter를 누른다. 숫자 키 `1`은 이 메뉴에서 종료로 처리됐다.
+
+### 8.5 되돌리기
+
+| 되돌릴 것 | 방법 |
+|---|---|
+| `orca-ide` 연결 | `rm ~/.local/bin/orca-ide` |
+| 백업 | `~/.config/opencode-backup-pre-orca-*`, `~/.claude/settings.json.pre-orca-pod-kit.bak`은 확인 후 지운다 |
+| 실행 로그 | `rm ~/.cache/orca-app-launch.log`. `setup/setup-pc.sh`가 Orca를 띄울 때 남긴다 |
+| 프로젝트 등록 | `orca-ide project setups --json`으로 ID를 찾아 `orca-ide project setup-delete --setup <id>` |
+| 프로젝트의 Orca 스킬 | 프로젝트 폴더에서 `rm -r .claude/skills skills-lock.json` |
+| Orca 앱 | `rm ~/Applications/Orca.AppImage`. 사용자 데이터(`~/.config/orca`)는 사용자가 정한다 |

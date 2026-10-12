@@ -36,14 +36,25 @@ powershell -ExecutionPolicy Bypass -File setup\setup-pc.ps1 -InstallOrca
 # 3. 프로젝트에 템플릿을 넣는다 (프로젝트마다 한 번). 새 폴더도, 기존 프로젝트도 된다.
 powershell -ExecutionPolicy Bypass -File setup\new-project.ps1 -Path C:\work\my-app
 
-# 4. 그 프로젝트의 Orca 터미널에서 Orca 스킬을 그 프로젝트 한정으로 설치한다.
-orca skills install --skill orca-cli --skill orchestration --agent claude-code
+# 4. 그 프로젝트의 Orca 터미널에서 Orca 스킬을 그 프로젝트 한정으로 설치한다. --local이 없으면 전역에 설치된다.
+orca skills install --skill orca-cli --skill orchestration --agent claude-code --local
 
 # 5. 점검
 powershell -ExecutionPolicy Bypass -File setup\doctor.ps1 -Project C:\work\my-app
 ```
 
 그다음 Orca에서 그 프로젝트의 터미널을 열고 `claude`를 실행해 평소처럼 요청하면 된다. 총괄이 계획을 세우고 OpenCode 워커를 새 탭에 띄운다.
+
+**Ubuntu(Linux)에서는** `setup/*.ps1` 대신 `setup/*.sh`를 쓴다. 같은 단계와 정책이다.
+
+```bash
+setup/setup-pc.sh --install-orca
+setup/new-project.sh -p ~/work/my-app
+cd ~/work/my-app && orca-ide skills install --skill orca-cli --skill orchestration --agent claude-code --local
+setup/doctor.sh -p ~/work/my-app
+```
+
+Linux에서 Orca CLI 이름은 `orca-ide`다. 맨 `orca`는 화면낭독기다. 자세한 내용은 `docs/setup-guide.md` 8장.
 
 ### 직접 해야 하는 설정
 
@@ -62,6 +73,10 @@ Orca의 설정은 스크립트로 바꿀 수 없어서 화면에서 한 번 해�
 | `setup/setup-pc.ps1` | PC 설정. 준비물 확인, Orca 설치, 백업, PATH, Orca 자산 전역 설치 검사 (자동 설치 안 함) |
 | `setup/new-project.ps1` | 프로젝트에 템플릿을 넣고 Orca에 등록 |
 | `setup/doctor.ps1` | PC와 프로젝트 점검. 아무것도 바꾸지 않는다 |
+| `setup/setup-pc.sh` | Ubuntu(Linux)용 PC 설정. `setup-pc.ps1`과 같은 단계. `--install-orca`로 AppImage를 받아 해시를 맞춘다 |
+| `setup/new-project.sh` | Ubuntu(Linux)용 프로젝트 템플릿 설치와 Orca 등록 |
+| `setup/doctor.sh` | Ubuntu(Linux)용 PC와 프로젝트 점검. 아무것도 바꾸지 않는다 |
+| `setup/common.sh` | 셸 스크립트가 함께 쓰는 함수. 직접 실행하지 않는다 |
 | `template/` | 프로젝트에 들어가는 파일. 아래 표 참고 |
 | `docs/setup-guide.md` | 설치 단계별 설명, 이 PC에서 바뀌는 것, 되돌리는 방법 |
 | `docs/how-it-works.md` | 역할, 작업 흐름, 검증과 판정 방식 |
@@ -70,6 +85,7 @@ Orca의 설정은 스크립트로 바꿀 수 없어서 화면에서 한 번 해�
 | `docs/verification-record.md` | 실제로 확인한 것과 확인하지 못한 것 |
 | `docs/incident-2026-10-10-lead-worker-failure.md` | 총괄이 해결된 결과를 실패로 보고한 사고의 과정, 원인, 조치, 재시험 |
 | `docs/research/` | 위 사고의 해결책을 찾으려고 한 웹 조사의 종합 보고서와 원본 노트 |
+| `docs/worklog-2026-10-12-ubuntu-setup.md` | Ubuntu PC에 설치하고 Linux 스크립트를 만들어 시험한 날의 업무 기록 |
 | `docs/cua-driver-guide.md` | 이 저장소 작업용 선택 도구 Cua Driver의 상세 가이드와 시험 기록. 템플릿과 무관하다 (아래 "Cua Driver" 절) |
 | `examples/pilot-slugify/` | 작업 명세, 워커 결과물, 장부 기록의 실제 예시 |
 
@@ -92,8 +108,8 @@ Orca의 설정은 스크립트로 바꿀 수 없어서 화면에서 한 번 해�
 
 ## 알아 둘 점
 
-- **이 PC의 다른 프로젝트에는 닿지 않는다.** Orca 스킬, 훅, 플러그인은 사용자 전역(`~/.claude/skills`, `~/.claude/settings.json`, `~/.config/opencode/plugins`, `~/.orca`)이 아니라 **프로젝트마다 그 프로젝트 폴더 안**에만 둔다. setup-pc.ps1은 Orca 자산을 사용자 전역에 설치하지 않는다. 필요한 프로젝트의 Orca 터미널에서 `orca skills install ...`을 그 프로젝트 한정으로 실행하면 그 프로젝트의 Claude Code 세션에서만 스킬이 보인다. 끄는 방법은 `docs/setup-guide.md` 5장.
-#MS|- **키트가 PC에 두는 모든 자산은 사용자 전역이 아니라 프로젝트 한정이다.** 정책: 템플릿이 제공하는 스킬, 플러그인, 훅, 디렉터리 같은 자산을 사용자 전역(`%USERPROFILE%\.claude\skills`, `%USERPROFILE%\.config\opencode\plugins`, `%USERPROFILE%\.orca` 등)에 두지 않는다. 키트는 자동으로 추가하지 않는다. 이미 생성된 프로젝트에 필요할 때마다 그 프로젝트 한정으로 설치·적용한다. 누군가가 템플릿에 새 자산을 더할 때도 같은 규칙을 따른다.
+- **이 PC의 다른 프로젝트에는 닿지 않는다.** Orca 스킬, 훅, 플러그인은 사용자 전역(`~/.claude/skills`, `~/.claude/settings.json`, `~/.config/opencode/plugins`, `~/.orca`)이 아니라 **프로젝트마다 그 프로젝트 폴더 안**에만 둔다. setup-pc.ps1은 Orca 자산을 사용자 전역에 설치하지 않는다. 필요한 프로젝트의 Orca 터미널에서 `orca skills install ... --local`을 그 프로젝트 폴더에서 실행하면 그 프로젝트의 Claude Code 세션에서만 스킬이 보인다. 끄는 방법은 `docs/setup-guide.md` 5장.
+- **키트가 PC에 두는 모든 자산은 사용자 전역이 아니라 프로젝트 한정이다.** 정책: 템플릿이 제공하는 스킬, 플러그인, 훅, 디렉터리 같은 자산을 사용자 전역(`%USERPROFILE%\.claude\skills`, `%USERPROFILE%\.config\opencode\plugins`, `%USERPROFILE%\.orca` 등)에 두지 않는다. 키트는 자동으로 추가하지 않는다. 이미 생성된 프로젝트에 필요할 때마다 그 프로젝트 한정으로 설치·적용한다. 누군가가 템플릿에 새 자산을 더할 때도 같은 규칙을 따른다.
 - **`--auto`는 Orca가 띄우는 모든 OpenCode에 적용된다.** 명시적으로 거부되지 않은 권한이 묻지 않고 승인된다. 템플릿의 `opencode.json`이 위험한 명령을 거부해 두지만, 템플릿을 넣지 않은 프로젝트에서 Orca로 OpenCode를 띄우면 거부 규칙 없이 실행된다.
 - **편집 가드는 실수를 막는 장치이지 보안 장치가 아니다.** 편집 도구와 git 변경 명령을 막지만 셸 명령으로 파일을 쓰는 것까지 막지는 못한다.
 - **워커의 결과는 파일로 온다.** 워커는 결과와 증거를 `.orca-pod/reports/` 아래 파일에 쓰고, 완료 보고에는 세 문장 요약만 넣는다. 이 폴더는 `.gitignore`에 들어간다. "결과 전문을 완료 보고 본문에 담아라"는 지시는 Orca의 규격과 충돌하므로 총괄이 지시하기 전에 되묻는다.
@@ -110,6 +126,7 @@ Orca의 설정은 스크립트로 바꿀 수 없어서 화면에서 한 번 해�
 
 **이 절은 이 저장소에서 작업하는 사람을 위한 것이고, 키트가 제공하는 템플릿과는 무관하다.**
 
+- Ubuntu(Linux)에서는 GNOME Wayland의 Orca 창이 보이지 않아 `--ozone-platform=x11`로 띄운다. 자세한 내용은 `docs/cua-driver-guide.md` 4.12.
 - `setup/`의 스크립트는 Cua Driver를 설치하지 않는다.
 - `template/`의 파일과 템플릿 설치 문서(`docs/setup-guide.md`)에는 Cua Driver에 관한 내용이 없다.
 - 템플릿을 넣은 프로젝트의 총괄·워커 환경은 Cua Driver 없이 동작한다.

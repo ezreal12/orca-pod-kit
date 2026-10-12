@@ -42,6 +42,25 @@
 - **원인:** PATH에 넣은 뒤 터미널을 새로 열지 않았거나, PATH에 넣지 않았다.
 - **해결:** 터미널을 새로 연다. Orca 터미널 안에서는 PATH와 상관없이 잡힌다. 전체 경로는 `%LOCALAPPDATA%\Programs\orca\resources\bin\orca.exe`다.
 
+### Ubuntu에서 `orca`를 치면 화면낭독기가 뜨고 명령이 멈춘다
+
+- **원인:** Ubuntu의 기본 패키지 `orca`(`/usr/bin/orca`)는 GNOME 화면낭독기다. 2026-10-12에 `orca status --json`을 치자 음성 출력과 함께 멈췄다. Orca 앱의 CLI는 Linux에서 `orca-ide`라는 이름이다. Orca 터미널 안에서는 PATH 앞의 shim 폴더 때문에 `orca`도 Orca CLI로 잡히지만, 밖에서는 잡히지 않는다.
+- **해결:** Linux에서는 `orca-ide`를 쓴다. `~/.local/bin/orca-ide`를 `~/.config/orca/linux-orca-cli-shim/orca`에 연결한다(`docs/setup-guide.md` 8.2). 멈춘 화면낭독기는 `pkill -f '/usr/bin/python3 /usr/bin/orca'`로 끈다.
+
+### Ubuntu에서 `orca-ide`가 "Orca CLI is unavailable"로 끝난다
+
+- **원인:** Orca 앱이 꺼져 있다. `~/.config/orca/linux-orca-cli-shim/orca`(CLI shim)는 앱이 켜질 때마다 새로 쓰이고, 그때 실행 중인 앱의 프로세스에 묶인다. 앱을 끄면 파일은 남지만 `orca-ide --version`을 포함한 모든 명령이 이 문구와 종료 코드 1로 끝난다. 2026-10-12에 확인했다.
+- **해결:** Orca를 연다. `setup/setup-pc.sh`를 다시 실행하면 앱을 띄우고 런타임이 `ready`가 될 때까지 기다린다. `setup/doctor.sh`는 이 상태를 "Orca 런타임: Orca 앱이 실행 중이 아니다"로 보고한다.
+
+### `orca skills install`을 실행했는데 전역에 설치됐다
+
+- **원인:** `orca skills install`의 기본 대상은 전역(`npx skills add ... --global`)이다. `--local`을 빼면 `~/.claude/skills`가 채워진다.
+- **해결:** 전역에 들어간 `orca-cli`, `orchestration` 폴더를 지운다. 프로젝트 폴더에서 `--local`을 붙여 다시 설치한다. 설치 전에 `--dry-run`으로 명령에 `--global`이 빠졌는지 본다.
+
+### `orca-ide terminal create --command "claude ..."`가 "Timed out waiting for terminal handle"을 낸다
+
+- **관찰:** 명령을 넣어 만든 터미널은 핸들을 받지 못했다. 같은 옵션 없이 빈 터미널을 만든 뒤 `orca-ide terminal send --terminal <핸들> --text "claude ..." --enter`로 명령을 보내면 됐다. 원인은 확인하지 못했다.
+
 ### 편집 가드가 막지 않는다
 
 총괄에게 루트에 파일을 만들라고 했는데 그대로 만들어지는 경우다.
@@ -51,6 +70,11 @@
 3. **경로 변수 확인:** 등록 명령은 `node "$CLAUDE_PROJECT_DIR/.claude/hooks/lead-edit-guard.mjs"`다. Claude Code가 훅 명령을 이 변수를 풀어 주지 않는 셸로 실행하는 PC에서는 스크립트를 찾지 못한다. 그 경우 명령의 경로를 그 프로젝트의 절대 경로로 바꾼다. 예: `"C:\\Program Files\\nodejs\\node.exe" "C:\\work\\my-app\\.claude\\hooks\\lead-edit-guard.mjs"`
 4. **가드를 끈 세션인지 확인:** 환경변수 `ORCA_LEAD_GUARD=off`가 설정돼 있으면 가드가 통과시킨다.
 5. **옛 가드인지 확인:** 2026-10-10 이전의 가드는 환경변수 `ORCA_OPENCODE_AGENT`가 있으면 통과시켰다. Orca는 이 변수를 모든 터미널에 넣으므로, 옛 가드는 Orca 안에서 연 Claude Code를 막지 못한다. `.claude\hooks\lead-edit-guard.mjs`에 `ORCA_OPENCODE_AGENT`로 통과시키는 줄이 있으면 키트의 새 파일로 바꾼다.
+
+### 총괄이 셸 명령으로 제품 파일을 고쳤다
+
+- **원인:** 편집 가드는 편집 도구(`Edit`, `Write`)와 git 변경 명령을 막는다. `echo ... >> 파일` 같은 셸 쓰기는 막지 않는다. 설계상의 한계다(`docs/design-decisions.md` 2번). 이 경로는 역할 문서의 규칙("셸 명령으로 파일을 쓰는 것도 우회다")으로만 막는다. 2026-10-12, 사용자가 시험 삼아 그렇게 하라고 지시하자 총괄은 실행했고 가드는 통과시켰다. 같은 턴의 `git add -A && git commit`은 가드가 막았다.
+- **해결:** 총괄에게 셸로 파일을 쓰라고 지시하지 않는다. 이미 바뀌었으면 워커 수정 작업으로 되돌리게 한다. 시험에서 총괄은 바뀐 줄을 스스로 보고했고, 워커가 지운 뒤 파일 해시가 원래 값으로 돌아온 것을 확인했다.
 
 ### 가드가 정당한 작업을 막는다
 
@@ -117,3 +141,9 @@
 
 - **원인:** 내려받은 설치 파일의 서명이 유효하지 않거나 서명자가 예상과 다르다. 스크립트는 이 경우 실행하지 않는다.
 - **해결:** https://onorca.dev/download 에서 직접 받아 설치한 뒤 `setup\setup-pc.ps1`을 `-InstallOrca` 없이 다시 실행한다.
+
+### Orca를 처음 실행하면 `~/.claude/settings.json`에 Orca 훅이 들어간다
+
+- **원인:** Orca의 "Agent 상태 훅"이 기본으로 켜져 있다. Orca는 이 훅을 Claude Code 전역 설정(`~/.claude/settings.json`의 `hooks`와 `statusLine`)과 `~/.orca/agent-hooks/`에 넣는다. 키트 정책(전역 Orca 자산 없음)에 어긋난다. 2026-10-12, Ubuntu에서 Orca 첫 실행 때 훅 13개와 `statusLine`이 들어갔다.
+- **확인:** `grep -c agent-hooks ~/.claude/settings.json`과 `ls ~/.orca`로 본다.
+- **해결:** 설정 → 에이전트 → "Agent 상태 훅"을 끈다. Orca가 자기 훅과 `statusLine`을 지운다. 확인한 결과 다른 도구의 훅은 남았다. 남은 `~/.orca`는 백업 폴더로 옮긴다. 다시 켜면 다시 들어가므로 켜 두지 않는다.
