@@ -1,5 +1,7 @@
 # Orca Pod Kit
 
+Last updated: 2026-12-20
+
 Claude Code가 총괄하고 OpenCode가 실행하는 작업 환경을, [Orca](https://github.com/stablyai/orca) 위에 그대로 올려 주는 설치 키트다.
 Claude Code와 OpenCode가 이미 설치된 Windows PC에서 이 저장소를 내려받아 스크립트 두 개를 실행하면 같은 환경이 만들어진다.
 
